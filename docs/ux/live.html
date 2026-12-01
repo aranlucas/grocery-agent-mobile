@@ -106,9 +106,22 @@
     dialog::backdrop {
       background: #000b;
     }
+    .preview-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .preview-heading h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+    }
     dialog img {
       display: block;
-      max-height: 82vh;
+      max-height: calc(96dvh - 100px);
+      margin-inline: auto;
       max-width: 85vw;
     }
     dialog button {
@@ -118,7 +131,7 @@
       border: 0;
       border-radius: 8px;
       padding: 8px 18px;
-      margin-bottom: 12px;
+      flex-shrink: 0;
     }
     footer {
       padding: 24px;
@@ -386,8 +399,12 @@
       </div>
     </section>
   </main>
-  <dialog id="preview">
-    <button onclick="preview.close()">Close preview</button><img id="full" alt="" />
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="preview-heading">
+      <h2 id="preview-title"></h2>
+      <button onclick="preview.close()">Close preview</button>
+    </div>
+    <img id="full" alt="" />
   </dialog>
   <footer>
     Android API 35 · Real development test accounts · Unedited captures may show development tools
@@ -402,6 +419,7 @@
         .forEach((s) => (s.hidden = area !== "all" && s.dataset.area !== area));
     }
     function openShot(b) {
+      document.getElementById("preview-title").textContent = b.querySelector("span").textContent;
       full.src = b.querySelector("img").src;
       full.alt = b.querySelector("img").alt;
       preview.showModal();
