@@ -1,39 +1,30 @@
-# Android APK releases
+# Android releases
 
-The **Release Android APK** [workflow](.github/workflows/release-android.yml) runs only when manually dispatched through **Actions → Release Android APK → Run workflow** or the GitHub CLI. Select the branch to build (or pass a branch/tag with `gh workflow run --ref`) and optionally mark the release as a prerelease. Pushes to `main` and pull requests run the separate validation and export CI workflow; they do not build or publish APKs.
+Signed APKs are built and published only by the manually dispatched [Release Android APK workflow](.github/workflows/release-android.yml): **Actions → Release Android APK → Run workflow**, or `gh workflow run release-android.yml --ref <branch-or-tag>`. Pushes and pull requests never build or publish APKs.
 
-The release workflow validates the selected commit, builds a signed APK on the GitHub runner using the existing EAS `production-apk` profile, and publishes these assets in the repository's **Releases** tab:
+The workflow runs `pnpm validate`, builds a signed APK on the GitHub runner with the EAS `production-apk` profile (`eas build --local`), and publishes `grocery-agent-<version>.apk` and its `.sha256` to **Releases** under tag `grocery-v<version>`.
 
-- `grocery-agent-<version>.apk`
-- `grocery-agent-<version>.apk.sha256`
+- The version comes from `app.json` and must match `package.json`. Bump both before each release; existing tags and releases are never overwritten. EAS increments the Android version code.
+- The `production` EAS profile builds a Play Store App Bundle; `production-apk` builds the direct-download APK.
+- The release is created as a draft and published only after both assets upload. If publishing fails, finish or delete that draft (and its tag) in **Releases** before retrying the same version.
+- Install and test the published APK before announcing it.
 
-The version comes from `app.json` and must match `package.json`. The tag is `grocery-v<version>` and points to the selected commit. Bump both versions before another release; existing tags and releases are never overwritten. EAS continues to manage and increment the Android version code through `eas.json`.
+## One-time setup
 
-The Play Store `production` profile remains an Android App Bundle;
-`production-apk` is for direct-download APKs. Test the exact distributed artifact
-before declaring a release ready.
+In **Settings → Secrets and variables → Actions**:
 
-## One-time configuration
+| Type                | Name                                 | Value                                                                                         |
+| ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Secret              | `EXPO_TOKEN`                         | Expo access token for the `@aranlucas/grocery-agent` EAS project and its Android credentials. |
+| Variable            | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`  | Production key beginning with `pk_live_`.                                                     |
+| Variable            | `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` | Production gateway URL (`extra.copilotKitRuntimeUrl` in `app.json`).                          |
+| Variable            | `EXPO_PUBLIC_GROCERY_MARKETING_URL`  | Production marketing URL (`extra.marketingBaseUrl` in `app.json`).                            |
+| Variable (optional) | `EXPO_PUBLIC_SENTRY_DSN`             | Runtime error reporting DSN.                                                                  |
 
-In **Settings → Secrets and variables → Actions**, configure:
+The EAS project must already hold the Android signing credentials for `production-apk`; non-interactive builds cannot create them. Keep reusing the existing keystore so installed copies can update. Never commit a keystore or its passwords, and keep Clerk secret keys on the server. EAS variables with Secret visibility are not available to local builds ([Expo local builds](https://docs.expo.dev/build-reference/local-builds/)).
 
-| Type                | Name                                 | Value                                                                                                          |
-| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Secret              | `EXPO_TOKEN`                         | Expo access token for the existing `@aranlucas/grocery-agent` EAS project and its Android signing credentials. |
-| Variable            | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`  | Production publishable key beginning with `pk_live_`.                                                          |
-| Variable            | `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` | Production gateway URL from `.env.example`.                                                                    |
-| Variable            | `EXPO_PUBLIC_GROCERY_MARKETING_URL`  | Production marketing URL from `.env.example`.                                                                  |
-| Variable (optional) | `EXPO_PUBLIC_SENTRY_DSN`             | Public runtime-error reporting DSN.                                                                            |
-
-Keep Clerk secret keys and backend credentials on the server. Never commit a
-keystore or its passwords.
-
-The EAS project must already have Android signing credentials configured for `production-apk`; non-interactive builds cannot create missing credentials. Reuse the app's existing keystore so installed copies can be updated. Keep any matching public values in EAS's `production` environment consistent with these GitHub variables. EAS variables with Secret visibility are unavailable to local builds. See [Expo's local-build requirements](https://docs.expo.dev/build-reference/local-builds/) and [non-interactive build setup](https://docs.expo.dev/build/building-on-ci/).
-
-GitHub provides the release token automatically through `github.token` with `contents: write`; no GitHub personal access token is needed. Sentry source-map auto-upload is disabled for this workflow. The workflow creates a draft while uploading and publishes it only after both assets succeed. If publishing fails after draft creation, inspect that draft in **Releases** and either finish publishing it or remove the failed draft (and its tag, if created) before retrying the same version.
+The workflow uses the automatic `github.token` to publish; no personal access token is needed. Sentry source-map upload is disabled for release builds.
 
 ## Local command limitation
 
-The legacy `publish:production-apk:android` package script runs Git operations
-from the app repository and can overwrite assets on an existing release. Use the workflow above for this standalone repository; do not use that
-local publish helper until its overwrite policy is repaired.
+The `publish:production-apk:android` package script can overwrite assets on an existing release. Do not use it; use the workflow.

@@ -19,4 +19,4 @@ multi-ecosystem-groups:
       timezone: America/Los_Angeles
     open-pull-requests-limit: 1
 
-# See CONTRIBUTING.md for the app dependency review and Expo compatibility gates.
+# See README.md (Develop) for how dependency updates are reviewed.
