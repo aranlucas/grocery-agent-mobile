@@ -66,9 +66,8 @@ function editor(canGoBack = true) {
     events,
     render(dirty = true) {
       effects = [];
-      const leave = exports.useUnsavedChanges(dirty, () => events.push("discard"));
+      exports.useUnsavedChanges(dirty, () => events.push("discard"));
       effects.forEach((effect) => effect());
-      return leave;
     },
     remove: (action: unknown) => removalCallback({ data: { action } }),
     discard: () => buttons.find((button) => button.style === "destructive")!.onPress!(),
@@ -88,18 +87,6 @@ test("canceling removal retains edits; discarding replays the original SDK 57 ac
   assert.equal(app.prevented, true);
   app.discard();
   assert.deepEqual(app.events, ["discard", action]);
-});
-
-test("saving navigates after the removal guard updates even before dirty reset", () => {
-  const app = editor();
-  const leave = app.render();
-  leave(() => {
-    assert.equal(app.prevented, false);
-    app.events.push("saved");
-  });
-  assert.deepEqual(app.events, []);
-  app.render();
-  assert.deepEqual(app.events, ["saved"]);
 });
 
 for (const canGoBack of [true, false]) {

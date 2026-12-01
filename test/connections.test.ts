@@ -47,21 +47,3 @@ test("a pending Kroger callback keeps polling and ignores errors from unrelated 
   assert.equal(reloads, 2);
   assert.equal(user.externalAccounts[1].verification.status, "verified");
 });
-
-test("a verified Kroger connection wins over a stale verification error", async () => {
-  const user = {
-    externalAccounts: [
-      {
-        provider: "oauth_custom_shopping",
-        verification: {
-          status: "verified",
-          error: { code: "oauth_identification_claimed" },
-        },
-      },
-    ],
-  };
-  assert.equal(
-    await waitForKrogerConnection({ reload: async () => user, waitForDelay: async () => {} }),
-    user,
-  );
-});

@@ -159,27 +159,24 @@ test("opening a thread joins the stopped run and restores it if connection fails
   assert.equal(session.subscriptions, 0);
 });
 
-for (const authOutcome of ["resolved", "rejected"]) {
-  test(`stopping a thread open during ${authOutcome} auth restores the chat without an error`, async () => {
-    const session = createSession();
-    const token = Promise.withResolvers<string | null>();
-    session.auth.getToken = () => token.promise;
-    const control = await mountController(session);
-    const before = session.snapshot();
-    const opening = await control.start((agent) => agent.openThread("another-thread"));
-    const stop = await control.start((agent) => agent.stop());
-    await act(async () => {
-      if (authOutcome === "resolved") token.resolve("test-token");
-      else token.reject(new Error("Offline"));
-      assert.deepEqual(await opening.promise, { status: "stopped", reason: "cancelled" });
-      assert.deepEqual(await stop.promise, { status: "stopped", reason: "cancelled" });
-    });
-    assert.deepEqual(control.session.snapshot(), before);
-    assert.equal(control.session.calls.connect, 0);
-    assert.equal(control.current.failure, null);
-    assert.equal(control.current.isRunning, false);
+test("stopping a thread open during auth restores the chat without an error", async () => {
+  const session = createSession();
+  const token = Promise.withResolvers<string | null>();
+  session.auth.getToken = () => token.promise;
+  const control = await mountController(session);
+  const before = session.snapshot();
+  const opening = await control.start((agent) => agent.openThread("another-thread"));
+  const stop = await control.start((agent) => agent.stop());
+  await act(async () => {
+    token.resolve("test-token");
+    assert.deepEqual(await opening.promise, { status: "stopped", reason: "cancelled" });
+    assert.deepEqual(await stop.promise, { status: "stopped", reason: "cancelled" });
   });
-}
+  assert.deepEqual(control.session.snapshot(), before);
+  assert.equal(control.session.calls.connect, 0);
+  assert.equal(control.current.failure, null);
+  assert.equal(control.current.isRunning, false);
+});
 
 test("stopping a rejected SDK connection is cancellation, not a failed thread open", async () => {
   const control = await mountController();

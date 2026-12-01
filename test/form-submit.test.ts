@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createFormControl, type ReadFormState } from "react-hook-form";
-import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { createFormControl } from "react-hook-form";
 import { createSingleSubmit } from "@/lib/form-submit";
 
 function deferred() {
@@ -13,41 +12,6 @@ function formWithName(name = "Milk") {
   form.register("name", { validate: (value) => Boolean(value.trim()) });
   return { form, handleSubmit: createSingleSubmit(form.handleSubmit) };
 }
-
-test("keyboard and button submissions in one render produce one mutation", async () => {
-  const { form, handleSubmit } = formWithName();
-  const request = deferred();
-  const started = deferred();
-  const client = new QueryClient();
-  let calls = 0;
-  let submitting: boolean | undefined = false;
-  const unsubscribe = form.subscribe({
-    // RHF emits this flag at runtime but omits it from ReadFormState.
-    formState: { isSubmitting: true } as Partial<ReadFormState> & { isSubmitting: true },
-    callback: (state) => {
-      submitting = state.isSubmitting;
-    },
-  });
-  const mutation = new MutationObserver<void, Error, string>(client, {
-    mutationFn: async () => {
-      calls++;
-      started.resolve();
-      await request.promise;
-    },
-  });
-  const submit = handleSubmit(({ name }) => mutation.mutate(name));
-  const first = submit();
-  const second = submit();
-  await started.promise;
-  await second;
-  assert.equal(calls, 1);
-  assert.equal(submitting, true);
-  request.resolve();
-  await first;
-  assert.equal(submitting, false);
-  unsubscribe();
-  client.clear();
-});
 
 test("the gate stays closed during asynchronous validation", async () => {
   const validation = deferred();

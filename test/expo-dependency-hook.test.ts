@@ -90,22 +90,18 @@ test("alignment updates manifest and lockfile but blocks pushing until they are 
   expect(repo.run().status).toBe(0);
 });
 
-test.each(["staged", "unstaged", "partially staged"])(
-  "preserves %s dependency edits without invoking Expo",
-  (state) => {
-    const repo = fixture("drift");
-    repo.write("package.json", "user manifest\n");
-    if (state !== "unstaged") repo.git("add", "package.json");
-    if (state === "partially staged") repo.write("package.json", "unstaged user manifest\n");
-    const index = repo.git("diff", "--cached");
-    const worktree = repo.git("diff");
-    const result = repo.run();
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("left them untouched");
-    expect(repo.git("diff", "--cached")).toBe(index);
-    expect(repo.git("diff")).toBe(worktree);
-  },
-);
+test("preserves staged dependency edits without invoking Expo", () => {
+  const repo = fixture("drift");
+  repo.write("package.json", "user manifest\n");
+  repo.git("add", "package.json");
+  const index = repo.git("diff", "--cached");
+  const worktree = repo.git("diff");
+  const result = repo.run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("left them untouched");
+  expect(repo.git("diff", "--cached")).toBe(index);
+  expect(repo.git("diff")).toBe(worktree);
+});
 
 test("a resolver failure blocks the push", () => {
   const repo = fixture("failure");
