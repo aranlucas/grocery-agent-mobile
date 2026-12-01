@@ -22,19 +22,21 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
   useEffect(() => {
     if (reduceMotion) {
       cancelAnimation(opacity);
-      opacity.value = 1;
+      opacity.set(1);
       return;
     }
-    opacity.value = withRepeat(
-      withSequence(withTiming(0.4, { duration: 800 }), withTiming(1, { duration: 800 })),
-      -1,
-      false,
+    opacity.set(
+      withRepeat(
+        withSequence(withTiming(0.4, { duration: 800 }), withTiming(1, { duration: 800 })),
+        -1,
+        false,
+      ),
     );
     return () => cancelAnimation(opacity);
   }, [opacity, reduceMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
+    opacity: opacity.get(),
   }));
 
   return (

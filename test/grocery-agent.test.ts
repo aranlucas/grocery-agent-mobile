@@ -6,7 +6,8 @@ import { createSession, SessionContext } from "@test/helpers/grocery-agent";
 
 // Vitest resolves Metro aliases and the same deterministic external adapters
 // through its test-only configuration; native SDKs stay outside these tests.
-const { useGroceryAgentController } = await import("@/hooks/use-grocery-agent");
+const { useGroceryAgentController, useGroceryMessages, useGroceryState } =
+  await import("@/hooks/use-grocery-agent");
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
@@ -328,4 +329,54 @@ test("replacing the SDK agent cancels old work without stopping the replacement"
   assert.equal(control.current.isRunning, false);
   assert.equal(control.current.failure, null);
   assert.equal(session.calls.completed, 0);
+});
+
+test("stream notifications update in-place data and preserve unchanged display rows", async () => {
+  const session = createSession();
+  type StreamSubscriber = {
+    onStateChanged?: () => void;
+    onMessagesChanged?: () => void;
+    onRunFinalized?: () => void;
+  };
+  const handlers = new Set<StreamSubscriber>();
+  Object.assign(session.copilotkit, {
+    subscribeToAgentWithOptions(_agent: unknown, subscriber: StreamSubscriber) {
+      handlers.add(subscriber);
+      return { unsubscribe: () => handlers.delete(subscriber) };
+    },
+  });
+  let state!: ReturnType<typeof useGroceryState>;
+  let chat!: ReturnType<typeof useGroceryMessages>;
+  function Probe() {
+    state = useGroceryState();
+    chat = useGroceryMessages();
+    return null;
+  }
+  let renderer!: ReturnType<typeof create>;
+  await act(async () => {
+    renderer = create(createElement(SessionContext, { value: session }, createElement(Probe)));
+  });
+  const first = chat.messages[0];
+  await act(async () => {
+    session.agent.state.notes = "Use oat milk";
+    session.agent.messages.push({ id: "new", role: "assistant", content: "Working" });
+    session.agent.isRunning = true;
+    for (const subscriber of handlers) {
+      subscriber.onStateChanged?.();
+      subscriber.onMessagesChanged?.();
+    }
+  });
+  assert.equal(state.notes, "Use oat milk");
+  assert.equal(chat.messages[0], first);
+  assert.equal(chat.isStreaming, true);
+  assert.deepEqual(chat.messages[1], { id: "new", role: "assistant", content: "Working" });
+  const rows = chat.messages;
+  await act(async () => {
+    session.agent.isRunning = false;
+    for (const subscriber of handlers) subscriber.onRunFinalized?.();
+  });
+  assert.equal(chat.messages, rows);
+  assert.equal(chat.isStreaming, false);
+  await act(async () => renderer.unmount());
+  assert.equal(handlers.size, 0);
 });

@@ -1,7 +1,7 @@
 import { GROCERY_AGENT_ID } from "@/lib/grocery-contracts";
 import { useAuth } from "@clerk/expo";
 import { useAgent, useCopilotKit, type UseAgentUpdate } from "@copilotkit/react-native/headless";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { runAuthenticated, readableError } from "@/lib/auth";
 import {
   CONNECT_FATAL_CODES,
@@ -17,12 +17,9 @@ import {
   toDisplayMessages,
 } from "@/lib/grocery-state";
 
-const ON_MESSAGES_CHANGED = "OnMessagesChanged" as UseAgentUpdate;
-const ON_STATE_CHANGED = "OnStateChanged" as UseAgentUpdate;
 const ON_RUN_STATUS_CHANGED = "OnRunStatusChanged" as UseAgentUpdate;
 const RUN_STATUS_UPDATES = [ON_RUN_STATUS_CHANGED];
-const STATE_UPDATES = [ON_STATE_CHANGED];
-const MESSAGE_UPDATES = [ON_MESSAGES_CHANGED, ON_RUN_STATUS_CHANGED];
+const NO_UPDATES: UseAgentUpdate[] = [];
 
 export type GroceryOperationOutcome =
   | { status: "success" }
@@ -117,7 +114,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
         agent.pendingInterrupts = snapshot.pendingInterrupts;
       };
 
-      operation.promise = (async () => {
+      operation.promise = (async (): Promise<GroceryOperationOutcome> => {
         try {
           const emittedError = await runAuthenticated({
             transport: copilotkit,
@@ -167,10 +164,8 @@ export function useGroceryAgentController(onRunComplete: () => void) {
           const message = readableError(error);
           setFailure({ operation: kind, message, input: content });
           return { status: "failed", error, message };
-        } finally {
-          finishOperation(operation);
         }
-      })();
+      })().finally(() => finishOperation(operation));
 
       return operation.promise;
     },
@@ -216,19 +211,15 @@ export function useGroceryAgentController(onRunComplete: () => void) {
       activeOperation.current = operation;
       setActiveKind(kind);
 
-      operation.promise = (async () => {
-        try {
-          if (previous) {
-            previous.cancellation.abort();
-            if (previous.sdkStarted && !previous.detached && agent) copilotkit.stopAgent({ agent });
-            await previous.promise;
-          }
-          if (operation.cancellation.signal.aborted) return stopped("cancelled");
-          return await run(operation);
-        } finally {
-          finishOperation(operation);
+      operation.promise = (async (): Promise<GroceryOperationOutcome> => {
+        if (previous) {
+          previous.cancellation.abort();
+          if (previous.sdkStarted && !previous.detached && agent) copilotkit.stopAgent({ agent });
+          await previous.promise;
         }
-      })();
+        if (operation.cancellation.signal.aborted) return stopped("cancelled");
+        return await run(operation);
+      })().finally(() => finishOperation(operation));
 
       return operation.promise;
     },
@@ -275,6 +266,18 @@ export function useGroceryAgentController(onRunComplete: () => void) {
         agent.setMessages([]);
         agent.setState(INITIAL_GROCERY_STATE);
 
+        const fail = (caught: unknown): GroceryOperationOutcome => {
+          if (!operation.detached) restoreSnapshot();
+          if (operation.cancellation.signal.aborted) return stopped("cancelled");
+          const error = caught instanceof Error ? caught : new Error(readableError(caught));
+          const message = readableError(error);
+          setFailure({
+            operation: "open-thread",
+            message,
+            threadId: nextThreadId,
+          });
+          return { status: "failed", error, message };
+        };
         try {
           const emittedError = await runAuthenticated({
             transport: copilotkit,
@@ -299,19 +302,10 @@ export function useGroceryAgentController(onRunComplete: () => void) {
             if (!operation.detached) restoreSnapshot();
             return stopped("cancelled");
           }
-          if (emittedError) throw emittedError;
+          if (emittedError) return fail(emittedError);
           return success();
         } catch (caught) {
-          if (!operation.detached) restoreSnapshot();
-          if (operation.cancellation.signal.aborted) return stopped("cancelled");
-          const error = caught instanceof Error ? caught : new Error(readableError(caught));
-          const message = readableError(error);
-          setFailure({
-            operation: "open-thread",
-            message,
-            threadId: nextThreadId,
-          });
-          return { status: "failed", error, message };
+          return fail(caught);
         }
       });
     },
@@ -336,40 +330,76 @@ export function useGroceryAgentController(onRunComplete: () => void) {
   );
 }
 
+type GroceryAgent = ReturnType<typeof useAgent>["agent"];
+type GroceryTransport = ReturnType<typeof useCopilotKit>["copilotkit"];
+
+// CopilotKit can stream changes through the same agent object. Read its live
+// data when React requests a snapshot and reuse equal display values.
+function groceryStateStore(agent: GroceryAgent, transport: GroceryTransport) {
+  let state = normalizeGroceryState(agent.state);
+  return {
+    getSnapshot() {
+      state = stabilizeGroceryState(state, normalizeGroceryState(agent.state));
+      return state;
+    },
+    subscribe(notify: () => void) {
+      const subscription = transport.subscribeToAgentWithOptions(
+        agent,
+        { onStateChanged: notify },
+        { throttleMs: 50 },
+      );
+      return () => subscription.unsubscribe();
+    },
+  };
+}
+
+function groceryMessageStore(agent: GroceryAgent, transport: GroceryTransport) {
+  let snapshot = { messages: toDisplayMessages(agent.messages), isStreaming: agent.isRunning };
+  return {
+    getSnapshot() {
+      const messages = stabilizeDisplayMessages(
+        snapshot.messages,
+        toDisplayMessages(agent.messages),
+      );
+      if (messages !== snapshot.messages || snapshot.isStreaming !== agent.isRunning) {
+        snapshot = { messages, isStreaming: agent.isRunning };
+      }
+      return snapshot;
+    },
+    subscribe(notify: () => void) {
+      const subscription = transport.subscribeToAgentWithOptions(
+        agent,
+        {
+          onMessagesChanged: notify,
+          onRunInitialized: notify,
+          onRunStartedEvent: notify,
+          onRunFinalized: notify,
+          onRunFailed: notify,
+          onRunErrorEvent: notify,
+        },
+        { throttleMs: 50 },
+      );
+      return () => subscription.unsubscribe();
+    },
+  };
+}
+
+function useGrocerySnapshot<T>(
+  createStore: (
+    agent: GroceryAgent,
+    transport: GroceryTransport,
+  ) => { subscribe: (notify: () => void) => () => void; getSnapshot: () => T },
+) {
+  const { agent } = useAgent({ agentId: GROCERY_AGENT_ID, updates: NO_UPDATES });
+  const { copilotkit } = useCopilotKit();
+  const store = useMemo(() => createStore(agent, copilotkit), [agent, copilotkit, createStore]);
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+}
+
 export function useGroceryState() {
-  const { agent } = useAgent({
-    agentId: GROCERY_AGENT_ID,
-    updates: STATE_UPDATES,
-    throttleMs: 50,
-  });
-  const previousState = useRef(normalizeGroceryState({}));
-  const state = stabilizeGroceryState(previousState.current, normalizeGroceryState(agent?.state));
-
-  useEffect(() => {
-    previousState.current = state;
-  }, [state]);
-
-  return state;
+  return useGrocerySnapshot(groceryStateStore);
 }
 
 export function useGroceryMessages() {
-  const { agent } = useAgent({
-    agentId: GROCERY_AGENT_ID,
-    updates: MESSAGE_UPDATES,
-    throttleMs: 50,
-  });
-  const previousMessages = useRef<ReturnType<typeof toDisplayMessages>>([]);
-  const messages = stabilizeDisplayMessages(
-    previousMessages.current,
-    toDisplayMessages(agent?.messages ?? []),
-  );
-
-  useEffect(() => {
-    previousMessages.current = messages;
-  }, [messages]);
-
-  return useMemo(
-    () => ({ messages, isStreaming: agent?.isRunning ?? false }),
-    [agent?.isRunning, messages],
-  );
+  return useGrocerySnapshot(groceryMessageStore);
 }

@@ -1,4 +1,5 @@
-import { listMutationOptions } from "@/lib/list-mutations";
+import type { GroceryList } from "@/lib/household-api";
+import { listMutationOptions, type ListMutation } from "@/lib/list-mutations";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Save } from "lucide-react-native";
@@ -175,47 +176,7 @@ export default function SavedListScreen() {
         </Button>
       </View>
 
-      <Card className="overflow-hidden p-0">
-        <CardHeader className="p-4">
-          <CardTitle>
-            {list.items.length} {list.items.length === 1 ? "item" : "items"}
-          </CardTitle>
-          <CardDescription>
-            {list.household_id
-              ? "Shared with your household. Changes save as you shop."
-              : "Your personal list. Changes save as you shop."}
-          </CardDescription>
-          <View className="pt-3">
-            <ListProgress items={list.items} />
-          </View>
-        </CardHeader>
-        <CardContent className="p-0">
-          {list.items.length ? (
-            list.items.map((item, index) => (
-              <GroceryListItemRow
-                key={item.id}
-                item={item}
-                busy={mutateList.isPending}
-                onDelete={() => mutateList.mutate({ type: "delete", listId, itemId: item.id })}
-                onToggle={(checked) =>
-                  mutateList.mutate({
-                    type: "toggle",
-                    listId,
-                    itemId: item.id,
-                    checked,
-                  })
-                }
-                showSeparator={index < list.items.length - 1}
-              />
-            ))
-          ) : (
-            <Text className="p-4" variant="muted">
-              No items yet. Add the first item below.
-            </Text>
-          )}
-        </CardContent>
-      </Card>
-
+      <SavedListItems list={list} busy={mutateList.isPending} mutate={mutateList.mutate} />
       <View className="flex-row items-center gap-2">
         <FormInput
           disabled={addItemForm.formState.isSubmitting}
@@ -232,7 +193,7 @@ export default function SavedListScreen() {
           }}
         />
         <Button
-          accessibilityLabel="Add grocery item"
+          aria-label="Add grocery item"
           loading={addItemForm.formState.isSubmitting}
           disabled={mutateList.isPending}
           icon={<Icon as={Plus} className="size-5 text-primary-foreground" />}
@@ -248,5 +209,59 @@ export default function SavedListScreen() {
         <Alert title="List title saved" variant="success" />
       ) : null}
     </Screen>
+  );
+}
+
+function SavedListItems({
+  list,
+  busy,
+  mutate,
+}: {
+  list: GroceryList;
+  busy: boolean;
+  mutate: (mutation: ListMutation & { listId: string }) => void;
+}) {
+  const listId = list.id;
+  return (
+    <Card className="overflow-hidden p-0">
+      <CardHeader className="p-4">
+        <CardTitle>
+          {list.items.length} {list.items.length === 1 ? "item" : "items"}
+        </CardTitle>
+        <CardDescription>
+          {list.household_id
+            ? "Shared with your household. Changes save as you shop."
+            : "Your personal list. Changes save as you shop."}
+        </CardDescription>
+        <View className="pt-3">
+          <ListProgress items={list.items} />
+        </View>
+      </CardHeader>
+      <CardContent className="p-0">
+        {list.items.length ? (
+          list.items.map((item, index) => (
+            <GroceryListItemRow
+              key={item.id}
+              item={item}
+              busy={busy}
+              onDelete={() => mutate({ type: "delete", listId, itemId: item.id })}
+              onToggle={(checked) =>
+                mutate({
+                  type: "toggle",
+                  listId,
+                  itemId: item.id,
+                  checked,
+                })
+              }
+              showSeparator={index < list.items.length - 1}
+            />
+          ))
+        ) : (
+          <Text className="p-4" variant="muted">
+            No items yet. Add the first item below.
+          </Text>
+        )}
+      </CardContent>
+    </Card>
   );
 }

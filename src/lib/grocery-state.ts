@@ -401,3 +401,15 @@ export function cartSubtotal(items: readonly CartItem[]): number {
 export function pantryNames(items: readonly ShoppingPantryItem[]): Set<string> {
   return new Set(items.map((item) => item.name.trim().toLocaleLowerCase()));
 }
+
+// A plan can contain the same product more than once. Count occurrences within
+// each identity so inserting an unrelated item does not change existing keys.
+export function keyGroceryRows<T extends { name: string; upc?: string }>(items: T[]) {
+  const counts = new Map<string, number>();
+  return items.map((item) => {
+    const identity = item.upc || item.name;
+    const occurrence = counts.get(identity) ?? 0;
+    counts.set(identity, occurrence + 1);
+    return { ...item, key: JSON.stringify([identity, occurrence]) };
+  });
+}

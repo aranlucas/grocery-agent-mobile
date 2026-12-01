@@ -31,7 +31,8 @@ export function Button({
   loading,
   disabled,
   onPress,
-  accessibilityLabel,
+  "aria-label": ariaLabel,
+  accessibilityLabel = ariaLabel,
   accessibilityHint,
   accessibilityRole,
   accessibilityState,
@@ -39,24 +40,12 @@ export function Button({
 }: ButtonProps) {
   const [width, setWidth] = useState<number>();
   const isDisabled = Boolean(disabled || loading);
-  const filled = variant === "default" || variant === "secondary" || variant === "destructive";
-  const tone =
-    variant === "destructive" ? "destructive" : variant === "secondary" ? "secondary" : "primary";
-  const background = useThemeColor(`--color-${tone}`, "#15803d");
-  const foreground = useThemeColor(
-    filled ? `--color-${tone}-foreground` : "--color-primary",
-    filled ? "#ffffff" : "#15803d",
+  const { background, textColor, constrained, fontSize } = useButtonStyle(
+    variant,
+    size,
+    className,
+    textClassName,
   );
-  const customStyle = useResolveClassNames(className ?? "");
-  const customTextStyle = useResolveClassNames(textClassName ?? "");
-  const constrained =
-    Boolean(customStyle.flex || customStyle.flexGrow || customStyle.width) ||
-    (customStyle.alignSelf !== "flex-start" &&
-      size !== "icon" &&
-      size !== "sm" &&
-      variant !== "ghost" &&
-      variant !== "link");
-  const textColor = typeof customTextStyle.color === "string" ? customTextStyle.color : foreground;
   return (
     <UIHost
       className={cn("min-h-14 min-w-14", isDisabled && "opacity-50", className)}
@@ -82,13 +71,7 @@ export function Button({
         onPress={onPress}
         disabled={isDisabled}
         width={size === "icon" ? 56 : constrained ? width : undefined}
-        background={
-          typeof customStyle.backgroundColor === "string"
-            ? customStyle.backgroundColor
-            : filled
-              ? background
-              : "transparent"
-        }
+        background={background}
         foreground={textColor}
         testID={testID}
         accessibilityLabel={accessibilityLabel ?? children}
@@ -111,7 +94,7 @@ export function Button({
           {children ? (
             <NativeText
               textStyle={{
-                fontSize: customTextStyle.fontSize ?? (size === "sm" ? 14 : 16),
+                fontSize: fontSize,
                 fontWeight: "600",
                 color: textColor,
               }}
@@ -133,5 +116,51 @@ export function Button({
         </Row>
       </NativeButton>
     </UIHost>
+  );
+}
+
+function useButtonStyle(
+  variant: NonNullable<ButtonProps["variant"]>,
+  size: NonNullable<ButtonProps["size"]>,
+  className?: string,
+  textClassName?: string,
+) {
+  const filled = variant === "default" || variant === "secondary" || variant === "destructive";
+  const tone =
+    variant === "destructive" ? "destructive" : variant === "secondary" ? "secondary" : "primary";
+  const background = useThemeColor(`--color-${tone}`, "#15803d");
+  const foreground = useThemeColor(
+    filled ? `--color-${tone}-foreground` : "--color-primary",
+    filled ? "#ffffff" : "#15803d",
+  );
+  const customStyle = useResolveClassNames(className ?? "");
+  const customTextStyle = useResolveClassNames(textClassName ?? "");
+  const constrained = constrainsButtonWidth(customStyle, size, variant);
+  const textColor = typeof customTextStyle.color === "string" ? customTextStyle.color : foreground;
+  return {
+    background:
+      typeof customStyle.backgroundColor === "string"
+        ? customStyle.backgroundColor
+        : filled
+          ? background
+          : "transparent",
+    textColor,
+    constrained,
+    fontSize: customTextStyle.fontSize ?? (size === "sm" ? 14 : 16),
+  };
+}
+
+function constrainsButtonWidth(
+  customStyle: ReturnType<typeof useResolveClassNames>,
+  size: ButtonProps["size"],
+  variant: ButtonProps["variant"],
+) {
+  return (
+    Boolean(customStyle.flex || customStyle.flexGrow || customStyle.width) ||
+    (customStyle.alignSelf !== "flex-start" &&
+      size !== "icon" &&
+      size !== "sm" &&
+      variant !== "ghost" &&
+      variant !== "link")
   );
 }

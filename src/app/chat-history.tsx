@@ -224,35 +224,60 @@ export default function ChatHistoryScreen() {
         )
       }
       ListFooterComponent={
-        replayError ||
-        threadsError ||
-        fetchMoreThreadsError ||
-        isFetchingMoreThreads ||
-        hasMoreThreads ? (
-          <View className="items-center gap-2.5 p-3.5">
-            {replayError ? <Alert title={replayError} variant="destructive" /> : null}
-            {threadsError && threads.length > 0 ? (
-              <Alert title="Your chats could not be refreshed." variant="destructive" />
-            ) : null}
-            {fetchMoreThreadsError ? (
-              <>
-                <Alert title="More chats could not be loaded." variant="destructive" />
-                <Button size="lg" variant="secondary" onPress={fetchMoreThreads}>
-                  Try again
-                </Button>
-              </>
-            ) : null}
-            {hasMoreThreads && !isFetchingMoreThreads ? (
-              <Button onPress={fetchMoreThreads} variant="outline">
-                Load more chats
-              </Button>
-            ) : null}
-            {isFetchingMoreThreads ? (
-              <Spinner accessibilityLabel="Loading more chats" size="sm" />
-            ) : null}
-          </View>
-        ) : undefined
+        <HistoryFooter
+          replayError={replayError}
+          threadsError={threadsError}
+          fetchMoreThreadsError={fetchMoreThreadsError}
+          isFetchingMoreThreads={isFetchingMoreThreads}
+          hasMoreThreads={hasMoreThreads}
+          fetchMoreThreads={fetchMoreThreads}
+          hasThreads={threads.length > 0}
+        />
       }
     />
   );
+}
+
+function HistoryFooter({
+  replayError,
+  threadsError,
+  fetchMoreThreadsError,
+  isFetchingMoreThreads,
+  hasMoreThreads,
+  fetchMoreThreads,
+  hasThreads,
+}: Pick<
+  ReturnType<typeof useGroceryAgent>,
+  | "threadsError"
+  | "fetchMoreThreadsError"
+  | "isFetchingMoreThreads"
+  | "hasMoreThreads"
+  | "fetchMoreThreads"
+> & { replayError: string; hasThreads: boolean }) {
+  return replayError ||
+    threadsError ||
+    fetchMoreThreadsError ||
+    isFetchingMoreThreads ||
+    hasMoreThreads ? (
+    <View className="items-center gap-2.5 p-3.5">
+      {replayError ? <Alert title={replayError} variant="destructive" /> : null}
+      {threadsError && hasThreads ? (
+        <Alert title="Your chats could not be refreshed." variant="destructive" />
+      ) : null}
+      {fetchMoreThreadsError ? (
+        <>
+          <Alert title="More chats could not be loaded." variant="destructive" />
+          <Button size="lg" variant="secondary" onPress={fetchMoreThreads}>
+            Try again
+          </Button>
+        </>
+      ) : null}
+      {hasMoreThreads && !isFetchingMoreThreads ? (
+        <Button onPress={fetchMoreThreads} variant="outline">
+          Load more chats
+        </Button>
+      ) : null}
+      {isFetchingMoreThreads ? <Spinner accessibilityLabel="Loading more chats" size="sm" /> : null}
+    </View>
+  ) : null;
 }

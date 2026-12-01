@@ -56,79 +56,75 @@ type FormTextControlProps<
   Omit<TControlProps, OmittedControlProps> &
   SharedFieldProps;
 
-type FormTextField<TControlProps extends NativeInputProps> = <
-  TFieldValues extends FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
->(
-  props: FormTextControlProps<TFieldValues, TName, TControlProps>,
-) => React.ReactElement;
-
-function createFormTextControl<TControlProps extends NativeInputProps>(
-  Control: typeof Input | typeof Textarea,
-): FormTextField<TControlProps> {
-  return function FormTextControl({
-    className,
-    containerClassName,
+function FormTextControl<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>>({
+  Control,
+  className,
+  containerClassName,
+  control,
+  defaultValue,
+  description,
+  disabled,
+  label,
+  name,
+  rules,
+  shouldUnregister,
+  accessibilityHint,
+  accessibilityLabel,
+  accessibilityState,
+  ...props
+}: FormTextControlProps<TFieldValues, TName, NativeInputProps> & {
+  Control: typeof Input | typeof Textarea;
+}) {
+  const labelId = React.useId();
+  const {
+    field: { ref, onBlur, onChange, value },
+    fieldState,
+    formState,
+  } = useController({
     control,
     defaultValue,
-    description,
-    disabled,
-    label,
     name,
     rules,
     shouldUnregister,
-    accessibilityHint,
-    accessibilityLabel,
-    accessibilityState,
-    ...props
-  }) {
-    const labelId = React.useId();
-    const { field, fieldState, formState } = useController({
-      control,
-      defaultValue,
-      name,
-      rules,
-      shouldUnregister,
-    });
-    // Busy controls must keep their submitted values. RHF's `disabled` option
-    // omits the field from the payload, so apply it only to the native input.
-    const error = fieldState.error?.message;
-    const showError = Boolean(error) && (fieldState.isTouched || formState.isSubmitted);
+  });
+  // Busy controls must keep their submitted values. RHF's `disabled` option
+  // omits the field from the payload, so apply it only to the native input.
+  const error = fieldState.error?.message;
+  const showError = Boolean(error) && (fieldState.isTouched || formState.isSubmitted);
 
-    return (
-      <FormItem className={containerClassName}>
-        {label ? (
-          <Label className="mb-0" nativeID={labelId}>
-            {label}
-          </Label>
-        ) : null}
-        <Control
-          ref={field.ref}
-          {...props}
-          accessibilityHint={showError ? error : accessibilityHint}
-          accessibilityLabel={accessibilityLabel ?? label}
-          accessibilityLabelledBy={label ? labelId : undefined}
-          accessibilityState={{
-            ...accessibilityState,
-            disabled: Boolean(disabled),
-          }}
-          aria-invalid={showError || undefined}
-          className={cn(showError && "border-destructive", className)}
-          editable={disabled ? false : props.editable}
-          onBlur={field.onBlur}
-          onChangeText={field.onChange}
-          value={typeof field.value === "string" ? field.value : String(field.value ?? "")}
-        />
-        {showError ? (
-          <FormMessage message={error} />
-        ) : description ? (
-          <Text className="text-muted-foreground" selectable variant="small">
-            {description}
-          </Text>
-        ) : null}
-      </FormItem>
-    );
-  };
+  return (
+    <FormItem className={containerClassName}>
+      {label ? (
+        <Label className="mb-0" nativeID={labelId}>
+          {label}
+        </Label>
+      ) : null}
+      <Control
+        ref={ref}
+        {...props}
+        accessibilityHint={showError ? error : accessibilityHint}
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityLabelledBy={label ? labelId : undefined}
+        accessibilityState={{
+          ...accessibilityState,
+          disabled: Boolean(disabled),
+        }}
+        aria-invalid={showError || undefined}
+        className={cn(showError && "border-destructive", className)}
+        editable={disabled ? false : props.editable}
+        onBlur={onBlur}
+        onChangeText={onChange}
+        value={typeof value === "string" ? value : String(value ?? "")}
+      />
+      {showError ? (
+        <FormMessage message={error} />
+      ) : description ? (
+        <Text className="text-muted-foreground" selectable variant="small">
+          {description}
+        </Text>
+      ) : null}
+    </FormItem>
+  );
 }
 
 export type FormInputProps<
@@ -141,5 +137,13 @@ export type FormTextareaProps<
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
 > = FormTextControlProps<TFieldValues, TName, TextareaProps>;
 
-export const FormInput = createFormTextControl<InputProps>(Input);
-export const FormTextarea = createFormTextControl<TextareaProps>(Textarea);
+export function FormInput<T extends FieldValues, N extends FieldPath<T> = FieldPath<T>>(
+  props: FormInputProps<T, N>,
+) {
+  return <FormTextControl {...props} Control={Input} />;
+}
+export function FormTextarea<T extends FieldValues, N extends FieldPath<T> = FieldPath<T>>(
+  props: FormTextareaProps<T, N>,
+) {
+  return <FormTextControl {...props} Control={Textarea} />;
+}

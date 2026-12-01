@@ -20,6 +20,15 @@ import { buildReportMailto, type ReportCategory } from "@/lib/report";
 const CATEGORIES: ReportCategory[] = ["Wrong item", "Connection issue", "App problem", "Other"];
 type ReportFormValues = { category: ReportCategory; details: string };
 
+async function openReportEmail(
+  values: ReportFormValues,
+  userId: ReturnType<typeof useAuth>["userId"],
+) {
+  const url = buildReportMailto({ ...values, userId });
+  if (!(await Linking.canOpenURL(url))) throw new Error("Email is unavailable");
+  await Linking.openURL(url);
+}
+
 export default function ReportScreen() {
   const router = useRouter();
   const close = () => (router.canGoBack() ? router.back() : router.replace("/account"));
@@ -38,9 +47,7 @@ export default function ReportScreen() {
   const submit = handleSubmit(async (values) => {
     clearErrors("root");
     try {
-      const url = buildReportMailto({ ...values, userId });
-      if (!(await Linking.canOpenURL(url))) throw new Error("Email is unavailable");
-      await Linking.openURL(url);
+      await openReportEmail(values, userId);
     } catch {
       setError("root.server", {
         message: "No email app is available. Visit Support from Account to contact us instead.",

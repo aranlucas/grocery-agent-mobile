@@ -33,7 +33,7 @@ export function SearchField({
       />
       {value ? (
         <Button
-          accessibilityLabel="Clear search"
+          aria-label="Clear search"
           variant="ghost"
           size="icon"
           onPress={() => onChange("")}

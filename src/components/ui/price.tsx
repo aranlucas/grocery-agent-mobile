@@ -22,10 +22,10 @@ export function Price({
   textClassName,
   ...props
 }: PriceProps) {
-  const formatted = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).format(amount);
+  const formatter = React.useMemo(
+    () => new Intl.NumberFormat(locale, { style: "currency", currency }),
+    [locale, currency],
+  );
 
   return (
     <View className={cn("flex-row items-baseline", className)} {...props}>
@@ -39,7 +39,7 @@ export function Price({
           textClassName,
         )}
       >
-        {formatted}
+        {formatter.format(amount)}
       </Text>
     </View>
   );

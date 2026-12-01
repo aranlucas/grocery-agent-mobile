@@ -81,13 +81,11 @@ export function useKrogerConnection() {
     async (nextAction: ConnectionAction) => {
       if (authorizationInFlightRef.current || isAuthorizing) return false;
       authorizationInFlightRef.current = true;
-      try {
-        return await mutateAsync(nextAction);
-      } catch {
-        return false;
-      } finally {
-        authorizationInFlightRef.current = false;
-      }
+      return mutateAsync(nextAction)
+        .catch(() => false)
+        .finally(() => {
+          authorizationInFlightRef.current = false;
+        });
     },
     [isAuthorizing, mutateAsync],
   );
