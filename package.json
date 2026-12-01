@@ -6,19 +6,10 @@
   "scripts": {
     "start": "expo-agent-cli start",
     "start:tunnel": "EXPO_UNSTABLE_TUNNEL_V2=1 expo-agent-cli start --tunnel",
-    "agent": "expo-agent-cli",
-    "agent:status": "expo-agent-cli status",
-    "agent:smoke:android": "expo-agent-cli smoke --android",
-    "agent:skills": "expo-agent-cli skills:sync",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "portless run expo start --web",
     "build": "CI=1 NODE_ENV=production EXPO_NO_DOTENV=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_Y2xlcmsuZXhhbXBsZS5jb20k EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL=https://example.invalid/copilotkit EXPO_PUBLIC_GROCERY_MARKETING_URL=https://example.invalid/grocery expo export --platform android --platform ios --output-dir dist/export --max-workers 2",
-    "build:simulator:ios": "pnpm dlx eas-cli build --profile ios-simulator --platform ios",
-    "build:preview:android": "pnpm dlx eas-cli build --profile preview --platform android",
-    "build:preview:ios": "pnpm dlx eas-cli build --profile preview --platform ios",
-    "build:production:android": "pnpm dlx eas-cli build --profile production --platform android",
-    "build:production:ios": "pnpm dlx eas-cli build --profile production --platform ios",
     "lint": "expo lint --max-warnings 0 && pnpm lint:tailwind",
     "fmt": "pnpm styles:prepare && oxfmt --threads=2 --write .",
     "fmt:check": "pnpm styles:prepare && oxfmt --threads=2 --check .",
@@ -31,8 +22,7 @@
     "postinstall": "pnpm styles:prepare",
     "prepare": "husky",
     "styles:prepare": "uniwind generate-artifacts --css ./src/global.css --dts ./src/uniwind-types.d.ts",
-    "lint:tailwind": "oxlint --config .oxlintrc.json src scripts --deny-warnings",
-    "format": "oxfmt --write ."
+    "lint:tailwind": "oxlint --config .oxlintrc.json src scripts --deny-warnings"
   },
   "dependencies": {
     "@clerk/expo": "4.14.0",
