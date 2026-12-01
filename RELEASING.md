@@ -24,7 +24,3 @@ In **Settings → Secrets and variables → Actions**:
 The EAS project must already hold the Android signing credentials for `production-apk`; non-interactive builds cannot create them. Keep reusing the existing keystore so installed copies can update. Never commit a keystore or its passwords, and keep Clerk secret keys on the server. EAS variables with Secret visibility are not available to local builds ([Expo local builds](https://docs.expo.dev/build-reference/local-builds/)).
 
 The workflow uses the automatic `github.token` to publish; no personal access token is needed. Sentry source-map upload is disabled for release builds.
-
-## Local command limitation
-
-The `publish:production-apk:android` package script can overwrite assets on an existing release. Do not use it; use the workflow.
