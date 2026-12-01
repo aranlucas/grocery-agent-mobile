@@ -30,6 +30,7 @@ import {
   type GroceryOperationOutcome,
 } from "@/hooks/use-grocery-agent";
 import { useSubmitForm } from "@/hooks/use-submit-form";
+import { chatSaveParams } from "@/lib/chat-save-navigation";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
 import { cartSubtotal, type DisplayMessage } from "@/lib/grocery-state";
 import { GROCERY_SUGGESTIONS } from "@/lib/grocery-suggestions";
@@ -93,11 +94,11 @@ export function GroceryChat() {
 
   const openLatestList = useCallback(() => router.push("/list"), [router]);
   const openListSave = useCallback(
-    () => router.push({ pathname: "/list", params: { save: "1" } }),
+    () => router.push({ pathname: "/list", params: chatSaveParams }),
     [router],
   );
   const openRecipeSave = useCallback(
-    () => router.push({ pathname: "/saved-recipes", params: { save: "1" } }),
+    () => router.push({ pathname: "/saved-recipes", params: chatSaveParams }),
     [router],
   );
   const confirmAddToCart = useCallback(() => {
