@@ -105,5 +105,6 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 - Prefer small, fast, reliable tests whose failures identify the broken behavior. Use integration/E2E tests for interactions isolated tests cannot establish.
 - Do not reproduce implementation logic in assertions or mocks.
 - Protect contracts, not incidental internal structure.
+- Before removing a redundant test, verify that the retained test protects the same behavior.
 - Distinguish temporary development scaffolding from checks worth maintaining.
 - Never delete or weaken a failing test just to make the suite pass.

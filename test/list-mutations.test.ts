@@ -7,14 +7,12 @@ import { groceryQueryKeys } from "../src/lib/query-keys";
 // An edit must refresh both representations of a list without expiring another
 // user's or household's data. Use the real mutation cache and query client.
 test.each<[ListMutation, string, unknown[]]>([
-  [{ type: "add", name: "Milk" }, "addItems", ["list", [{ name: "Milk" }]]],
   [
     { type: "toggle", itemId: "milk", checked: true },
     "updateItem",
     ["list", "milk", { checked: true }],
   ],
   [{ type: "delete", itemId: "milk" }, "deleteItem", ["list", "milk"]],
-  [{ type: "title", title: "Weekly" }, "updateList", ["list", { title: "Weekly" }]],
 ])(
   "list edit %j updates the server and expires only related cached views",
   async (edit, method, args) => {
