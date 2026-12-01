@@ -9,5 +9,4 @@ allowBuilds:
   core-js: true
   "core-js-pure": true
   esbuild: true
-  "utf-8-validate": true
   unrs-resolver: true
