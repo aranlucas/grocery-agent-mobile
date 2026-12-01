@@ -25,19 +25,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useHouseholdApi } from "@/hooks/use-household-api";
-import { type HouseholdInvite } from "@/lib/household-api";
+import { type Household, type HouseholdInvite } from "@/lib/household-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 
 type CreateHouseholdForm = { name: string };
 type JoinHouseholdForm = { inviteCode: string };
 
-export default function HouseholdsScreen() {
-  const router = useRouter();
+function useHouseholdMembership() {
   const { api, userId } = useHouseholdApi();
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => groceryQueryKeys.households(userId), [userId]);
-  const [formMode, setFormMode] = useState<"create" | "join">("create");
-  const [inviteError, setInviteError] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [createdInvites, setCreatedInvites] = useState<Record<string, HouseholdInvite>>({});
   const createForm = useSubmitForm<CreateHouseholdForm>({
@@ -118,6 +115,40 @@ export default function HouseholdsScreen() {
           ? `invite:${createInvite.variables}`
           : "";
 
+  return {
+    householdsQuery,
+    households,
+    createdInvites,
+    createInvite,
+    mutationError,
+    errorMessage,
+    createHousehold,
+    joinHousehold,
+    busy,
+    createForm,
+    joinForm,
+    submitCreateHousehold,
+    submitJoinHousehold,
+  };
+}
+
+export default function HouseholdsScreen() {
+  const [formMode, setFormMode] = useState<"create" | "join">("create");
+  const [inviteError, setInviteError] = useState("");
+  const membership = useHouseholdMembership();
+  const {
+    householdsQuery,
+    households,
+    mutationError,
+    errorMessage,
+    createHousehold,
+    joinHousehold,
+    busy,
+    createForm,
+    joinForm,
+    submitCreateHousehold,
+    submitJoinHousehold,
+  } = membership;
   return (
     <Screen
       refreshControl={
@@ -132,125 +163,7 @@ export default function HouseholdsScreen() {
         <Badge variant="outline">{String(households.length)}</Badge>
       </View>
 
-      {householdsQuery.fetchStatus === "paused" && !households.length ? (
-        <ErrorState
-          title="You’re offline"
-          message="Reconnect to load your households."
-          onRetry={() => void householdsQuery.refetch()}
-        />
-      ) : householdsQuery.isPending ? (
-        <View
-          accessibilityLabel="Loading households"
-          accessibilityRole="progressbar"
-          className="gap-3"
-        >
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
-        </View>
-      ) : householdsQuery.error && households.length === 0 ? (
-        <ErrorState
-          title="Couldn’t load your households"
-          message={
-            householdsQuery.error instanceof Error
-              ? householdsQuery.error.message
-              : "Check your connection and try again."
-          }
-          onRetry={() => void householdsQuery.refetch()}
-        />
-      ) : households.length === 0 ? (
-        <Card>
-          <CardContent>
-            <EmptyState
-              className="p-0"
-              description="Create one below or join with an invite code."
-              icon={<Icon as={Users} className="size-7 text-primary" />}
-              title="No shared households yet"
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        households.map((household) => {
-          const invite = createdInvites[household.id];
-          return (
-            <Card key={household.id}>
-              <CardHeader>
-                <Pressable
-                  accessibilityHint="Shows this household’s shared grocery list"
-                  accessibilityLabel={`Open ${household.name} shared list`}
-                  accessibilityRole="button"
-                  className="min-h-14 flex-row items-center gap-3 active:opacity-70"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/shared-list",
-                      params: {
-                        householdId: household.id,
-                        householdName: household.name,
-                      },
-                    })
-                  }
-                >
-                  <View className="flex-1 gap-0.5">
-                    <CardTitle selectable>{household.name}</CardTitle>
-                    <CardDescription className="capitalize">
-                      {household.role === "owner" ? "Owner" : "Member"}
-                    </CardDescription>
-                  </View>
-                  <Icon as={ChevronRight} className="size-5 text-muted-foreground" />
-                </Pressable>
-              </CardHeader>
-              {household.role === "owner" ? (
-                <CardContent className="pt-0">
-                  {invite ? (
-                    <View className="gap-3 rounded-2xl bg-muted p-3">
-                      <Icon as={Users} className="size-5 text-primary" />
-                      <View className="flex-1 gap-0.5">
-                        <Text variant="muted">Invite code</Text>
-                        <Text className="tracking-widest" selectable variant="large">
-                          {invite.code}
-                        </Text>
-                      </View>
-                      <Button
-                        variant="outline"
-                        icon={<Icon as={Share2} className="size-4 text-primary" />}
-                        onPress={() => {
-                          setInviteError("");
-                          void Share.share({
-                            message: `Join ${household.name} in Grocery Agent with invite code ${invite.code}.`,
-                          }).catch(() =>
-                            setInviteError(
-                              "Couldn’t open sharing. You can select and copy the code above.",
-                            ),
-                          );
-                        }}
-                      >
-                        Share invite code
-                      </Button>
-                      <Text variant="muted">
-                        Expires{" "}
-                        {new Date(
-                          invite.expires_at < 1e12 ? invite.expires_at * 1000 : invite.expires_at,
-                        ).toLocaleDateString()}
-                      </Text>
-                    </View>
-                  ) : (
-                    <Button
-                      disabled={createInvite.isPending}
-                      loading={busy === `invite:${household.id}`}
-                      size="lg"
-                      variant="secondary"
-                      onPress={() => createInvite.mutate(household.id)}
-                    >
-                      {busy === `invite:${household.id}`
-                        ? "Creating invite…"
-                        : "Create invite code"}
-                    </Button>
-                  )}
-                </CardContent>
-              ) : null}
-            </Card>
-          );
-        })
-      )}
+      <HouseholdCards membership={membership} setInviteError={setInviteError} />
 
       {mutationError || (households.length > 0 && errorMessage) ? (
         <Alert title={errorMessage} variant="destructive" />
@@ -373,4 +286,163 @@ export default function HouseholdsScreen() {
       )}
     </Screen>
   );
+}
+
+function HouseholdCard({
+  household,
+  invite,
+  creating,
+  disabled,
+  onCreate,
+  setInviteError,
+}: {
+  household: Household;
+  invite?: HouseholdInvite;
+  creating: boolean;
+  disabled: boolean;
+  onCreate: () => void;
+  setInviteError: (error: string) => void;
+}) {
+  const router = useRouter();
+  return (
+    <Card>
+      <CardHeader>
+        <Pressable
+          accessibilityHint="Shows this household’s shared grocery list"
+          accessibilityLabel={`Open ${household.name} shared list`}
+          accessibilityRole="button"
+          className="min-h-14 flex-row items-center gap-3 active:opacity-70"
+          onPress={() =>
+            router.push({
+              pathname: "/shared-list",
+              params: {
+                householdId: household.id,
+                householdName: household.name,
+              },
+            })
+          }
+        >
+          <View className="flex-1 gap-0.5">
+            <CardTitle selectable>{household.name}</CardTitle>
+            <CardDescription className="capitalize">
+              {household.role === "owner" ? "Owner" : "Member"}
+            </CardDescription>
+          </View>
+          <Icon as={ChevronRight} className="size-5 text-muted-foreground" />
+        </Pressable>
+      </CardHeader>
+      {household.role === "owner" ? (
+        <CardContent className="pt-0">
+          {invite ? (
+            <View className="gap-3 rounded-2xl bg-muted p-3">
+              <Icon as={Users} className="size-5 text-primary" />
+              <View className="flex-1 gap-0.5">
+                <Text variant="muted">Invite code</Text>
+                <Text className="tracking-widest" selectable variant="large">
+                  {invite.code}
+                </Text>
+              </View>
+              <Button
+                variant="outline"
+                icon={<Icon as={Share2} className="size-4 text-primary" />}
+                onPress={() => {
+                  setInviteError("");
+                  void Share.share({
+                    message: `Join ${household.name} in Grocery Agent with invite code ${invite.code}.`,
+                  }).catch(() =>
+                    setInviteError(
+                      "Couldn’t open sharing. You can select and copy the code above.",
+                    ),
+                  );
+                }}
+              >
+                Share invite code
+              </Button>
+              <Text variant="muted">
+                Expires{" "}
+                {new Date(
+                  invite.expires_at < 1e12 ? invite.expires_at * 1000 : invite.expires_at,
+                ).toLocaleDateString()}
+              </Text>
+            </View>
+          ) : (
+            <Button
+              disabled={disabled}
+              loading={creating}
+              size="lg"
+              variant="secondary"
+              onPress={onCreate}
+            >
+              {creating ? "Creating invite…" : "Create invite code"}
+            </Button>
+          )}
+        </CardContent>
+      ) : null}
+    </Card>
+  );
+}
+
+function HouseholdCards({
+  membership,
+  setInviteError,
+}: {
+  membership: ReturnType<typeof useHouseholdMembership>;
+  setInviteError: (error: string) => void;
+}) {
+  const { householdsQuery, households, createdInvites, createInvite, busy } = membership;
+  if (householdsQuery.fetchStatus === "paused" && !households.length)
+    return (
+      <ErrorState
+        title="You’re offline"
+        message="Reconnect to load your households."
+        onRetry={() => void householdsQuery.refetch()}
+      />
+    );
+  if (householdsQuery.isPending)
+    return (
+      <View
+        accessibilityLabel="Loading households"
+        accessibilityRole="progressbar"
+        className="gap-3"
+      >
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+      </View>
+    );
+  if (householdsQuery.error && households.length === 0)
+    return (
+      <ErrorState
+        title="Couldn’t load your households"
+        message={
+          householdsQuery.error instanceof Error
+            ? householdsQuery.error.message
+            : "Check your connection and try again."
+        }
+        onRetry={() => void householdsQuery.refetch()}
+      />
+    );
+  if (households.length === 0)
+    return (
+      <Card>
+        <CardContent>
+          <EmptyState
+            className="p-0"
+            description="Create one below or join with an invite code."
+            icon={<Icon as={Users} className="size-7 text-primary" />}
+            title="No shared households yet"
+          />
+        </CardContent>
+      </Card>
+    );
+  return households.map((household) => (
+    <HouseholdCard
+      key={household.id}
+      household={household}
+      invite={createdInvites[household.id]}
+      creating={busy === `invite:${household.id}`}
+      disabled={createInvite.isPending}
+      onCreate={() => createInvite.mutate(household.id)}
+      setInviteError={setInviteError}
+    />
+  ));
 }

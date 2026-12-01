@@ -1,3 +1,4 @@
+import type { Recipe } from "@/lib/household-api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BookMarked, Plus, Save } from "lucide-react-native";
@@ -7,7 +8,7 @@ import { useGroceryAgent } from "@/components/grocery-agent-provider";
 import { SaveResourceDialog } from "@/components/save-resource-dialog";
 import { Alert } from "@/components/ui/alert";
 import { CollectionToolbar } from "@/components/ui/collection-toolbar";
-import type { CollectionScope, CollectionSort } from "@/lib/collection";
+import type { SavedResource, CollectionScope, CollectionSort } from "@/lib/collection";
 import { ErrorState } from "@/components/ui/error-state";
 import { NavigationRow } from "@/components/ui/navigation-row";
 import { RefreshControl } from "@/components/ui/refresh-control";
@@ -139,51 +140,16 @@ export default function SavedRecipesScreen() {
           <Alert title={`${saveRecipe.data.title} saved`} variant="success" />
         ) : null}
 
-        {loading && !recipes.length ? (
-          <View accessibilityLabel="Loading saved recipes" className="gap-3">
-            <Skeleton className="h-28 rounded-2xl" />
-            <Skeleton className="h-28 rounded-2xl" />
-          </View>
-        ) : filtered.length ? (
-          <Card className="overflow-hidden p-0">
-            {filtered.map(({ resource: recipe, location }, index) => (
-              <View key={recipe.id}>
-                {index > 0 ? <Separator className="ms-17" /> : null}
-                <NavigationRow
-                  icon={BookMarked}
-                  title={recipe.title}
-                  description={`${location}${recipe.servings ? ` · ${recipe.servings} servings` : ""}${recipe.description ? ` · ${recipe.description}` : ""}`}
-                  onPress={() =>
-                    router.push({ pathname: "/saved-recipe", params: { recipeId: recipe.id } })
-                  }
-                />
-              </View>
-            ))}
-          </Card>
-        ) : recipes.length ? (
-          <EmptyState
-            title="No matching recipes"
-            description="Try a different name or show all your recipes."
-            action={{
-              label: "Clear filters",
-              onPress: () => {
-                setSearch("");
-                setScope("all");
-              },
-            }}
-          />
-        ) : queryError instanceof Error ? null : (
-          <EmptyState
-            action={{
-              label: "Plan a recipe",
-              onPress: () => router.replace("/chat"),
-            }}
-            className="min-h-72"
-            description="Recipes you save will stay here so you can quickly build the grocery list again."
-            icon={<Icon as={BookMarked} className="size-8 text-primary" strokeWidth={2} />}
-            title="No saved recipes yet"
-          />
-        )}
+        <SavedRecipeResults
+          filtered={filtered}
+          hasResources={recipes.length > 0}
+          loading={loading}
+          queryError={queryError}
+          clearFilters={() => {
+            setSearch("");
+            setScope("all");
+          }}
+        />
 
         {recipes.length > 0 ? (
           <Button
@@ -206,5 +172,70 @@ export default function SavedRecipesScreen() {
         open={saveOpen}
       />
     </>
+  );
+}
+
+function SavedRecipeResults({
+  filtered,
+  hasResources,
+  loading,
+  queryError,
+  clearFilters,
+}: {
+  filtered: SavedResource<Recipe>[];
+  hasResources: boolean;
+  loading: boolean;
+  queryError: unknown;
+  clearFilters: () => void;
+}) {
+  const router = useRouter();
+  if (loading && !hasResources)
+    return (
+      <View accessibilityLabel="Loading saved recipes" className="gap-3">
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+      </View>
+    );
+  if (filtered.length)
+    return (
+      <Card className="overflow-hidden p-0">
+        {filtered.map(({ resource: recipe, location }, index) => (
+          <View key={recipe.id}>
+            {index > 0 ? <Separator className="ms-17" /> : null}
+            <NavigationRow
+              icon={BookMarked}
+              title={recipe.title}
+              description={`${location}${recipe.servings ? ` · ${recipe.servings} servings` : ""}${recipe.description ? ` · ${recipe.description}` : ""}`}
+              onPress={() =>
+                router.push({ pathname: "/saved-recipe", params: { recipeId: recipe.id } })
+              }
+            />
+          </View>
+        ))}
+      </Card>
+    );
+  if (hasResources)
+    return (
+      <EmptyState
+        title="No matching recipes"
+        description="Try a different name or show all your recipes."
+        action={{
+          label: "Clear filters",
+          onPress: clearFilters,
+        }}
+      />
+    );
+  if (queryError instanceof Error) return null;
+  return (
+    <EmptyState
+      action={{
+        label: "Plan a recipe",
+        onPress: () => router.replace("/chat"),
+      }}
+      className="min-h-72"
+      description="Recipes you save will stay here so you can quickly build the grocery list again."
+      icon={<Icon as={BookMarked} className="size-8 text-primary" strokeWidth={2} />}
+      title="No saved recipes yet"
+    />
   );
 }

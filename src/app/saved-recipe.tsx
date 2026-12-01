@@ -3,7 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Save, Trash2, BookOpen, Pencil } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Alert as NativeAlert, Pressable, View } from "react-native";
-import { useFieldArray, useWatch } from "react-hook-form";
+import { type Control, useFieldArray } from "react-hook-form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,10 @@ import { type Recipe, type RecipeContent } from "@/lib/household-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 import { firstParam } from "@/lib/utils";
 
-type RecipeFormValues = Omit<RecipeContent, "tags"> & { tags: string };
+type RecipeFormValues = Omit<RecipeContent, "tags" | "steps"> & {
+  tags: string;
+  steps: { instruction: string }[];
+};
 
 const EMPTY_RECIPE_FORM: RecipeFormValues = {
   title: "",
@@ -46,7 +49,7 @@ function recipeFormValues(recipe?: Recipe): RecipeFormValues {
       quantity,
       unit,
     })),
-    steps: recipe.steps.map((step) => step.instruction),
+    steps: recipe.steps.map(({ instruction }) => ({ instruction })),
     tags: recipe.tags.join(", "),
   };
 }
@@ -69,7 +72,6 @@ export default function SavedRecipeScreen() {
     formState: { dirtyFields, isSubmitting, isDirty },
     handleSubmit,
     reset,
-    setValue,
   } = useSubmitForm<RecipeFormValues>({ defaultValues: EMPTY_RECIPE_FORM });
   const allowNavigation = useUnsavedChanges(editing && isDirty, () => {
     reset(values);
@@ -84,7 +86,6 @@ export default function SavedRecipeScreen() {
   }, [keepDirtyValues, recipeQuery.data, reset, values]);
 
   const ingredients = useFieldArray({ control, name: "ingredients" });
-  const steps = useWatch({ control, name: "steps" }) ?? [];
 
   const updateRecipe = useMutation({
     mutationFn: (content: RecipeContent) => api.updateRecipe(recipeId, content),
@@ -105,6 +106,7 @@ export default function SavedRecipeScreen() {
     try {
       await updateRecipe.mutateAsync({
         ...draft,
+        steps: draft.steps.map((step) => step.instruction),
         title: draft.title.trim(),
         tags: draft.tags
           .split(",")
@@ -163,98 +165,13 @@ export default function SavedRecipeScreen() {
   const recipe = recipeQuery.data;
   if (!editing)
     return (
-      <Screen key="read">
-        <Stack.Screen options={{ title: "Recipe" }} />
-        <View className="gap-2">
-          <Text variant="h2" selectable>
-            {recipe.title}
-          </Text>
-          <Text variant="muted">
-            {recipe.servings ? `${recipe.servings} servings · ` : ""}
-            {recipe.household_id ? "Household recipe" : "Personal recipe"}
-          </Text>
-          {recipe.description ? <Text selectable>{recipe.description}</Text> : null}
-          {recipe.tags.length ? (
-            <Text className="text-primary" variant="small">
-              {recipe.tags.join(" · ")}
-            </Text>
-          ) : null}
-        </View>
-        <View className="gap-3">
-          <Text variant="h4">Ingredients</Text>
-          <Card className="gap-3">
-            {recipe.ingredients.length ? (
-              recipe.ingredients.map((ingredient, index) => (
-                <View key={index} className="flex-row gap-3">
-                  <Text className="text-primary">•</Text>
-                  <View className="flex-1">
-                    <Text selectable>
-                      {[ingredient.quantity, ingredient.unit, ingredient.name]
-                        .filter(Boolean)
-                        .join(" ")}
-                    </Text>
-                    {ingredient.note ? (
-                      <Text variant="muted" selectable>
-                        {ingredient.note}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              ))
-            ) : (
-              <Text variant="muted">No ingredients saved yet. Add them in Edit recipe.</Text>
-            )}
-          </Card>
-        </View>
-        <View className="gap-4">
-          <Text variant="h4">Method</Text>
-          {recipe.steps.length ? (
-            recipe.steps.map((step, index) => (
-              <View className="flex-row items-start gap-3" key={index}>
-                <View className="size-8 items-center justify-center rounded-full bg-primary-surface">
-                  <Text variant="small" className="text-primary">
-                    {index + 1}
-                  </Text>
-                </View>
-                <Text className="flex-1" selectable>
-                  {step.instruction}
-                </Text>
-              </View>
-            ))
-          ) : (
-            <Text variant="muted">No instructions saved yet. Add them in Edit recipe.</Text>
-          )}
-        </View>
-        {recipe.notes ? (
-          <View className="gap-2">
-            <Text variant="h4">Notes</Text>
-            <Text selectable>{recipe.notes}</Text>
-          </View>
-        ) : null}
-        <Button
-          icon={<Icon as={Pencil} className="size-5 text-primary" />}
-          variant="outline"
-          onPress={() => {
-            updateRecipe.reset();
-            setEditing(true);
-          }}
-        >
-          Edit recipe
-        </Button>
-        <Button
-          icon={<Icon as={BookOpen} className="size-5 text-primary-foreground" />}
-          onPress={() =>
-            router.push({
-              pathname: "/chat",
-              params: {
-                prompt: `Build a grocery list for my saved recipe “${recipe.title}”. Ingredients: ${recipe.ingredients.map((item) => [item.quantity, item.unit, item.name].filter(Boolean).join(" ")).join(", ")}.`,
-              },
-            })
-          }
-        >
-          Plan groceries for this recipe
-        </Button>
-      </Screen>
+      <RecipeDetails
+        recipe={recipe}
+        onEdit={() => {
+          updateRecipe.reset();
+          setEditing(true);
+        }}
+      />
     );
 
   return (
@@ -403,61 +320,7 @@ export default function SavedRecipeScreen() {
         </CardContent>
       </Card>
 
-      <Card className="p-0">
-        <CardHeader className="flex-row items-center justify-between p-4 pb-2">
-          <CardTitle>Steps</CardTitle>
-          <Button
-            icon={<Icon as={Plus} className="size-4 text-secondary-foreground" />}
-            disabled={isSubmitting}
-            onPress={() => setValue("steps", [...steps, ""], { shouldDirty: true })}
-            size="sm"
-            variant="secondary"
-          >
-            Add
-          </Button>
-        </CardHeader>
-        <CardContent className="gap-3 p-4 pt-2">
-          {steps.length === 0 ? (
-            <Text variant="muted">Add the first cooking instruction.</Text>
-          ) : null}
-          {steps.map((_, index) => (
-            <View className="flex-row items-start gap-2" key={`step-${index}`}>
-              <View className="mt-2 size-7 items-center justify-center rounded-full bg-muted">
-                <Text className="font-bold" variant="small">
-                  {String(index + 1)}
-                </Text>
-              </View>
-              <FormTextarea
-                disabled={isSubmitting}
-                accessibilityLabel={`Step ${index + 1}`}
-                className="flex-1"
-                containerClassName="flex-1"
-                control={control}
-                name={`steps.${index}`}
-                placeholder="Instruction"
-                rules={{
-                  validate: (value) => value.trim().length > 0 || "Add an instruction.",
-                }}
-              />
-              <Pressable
-                disabled={isSubmitting}
-                accessibilityLabel={`Remove step ${index + 1}`}
-                accessibilityRole="button"
-                className="mt-2 min-h-14 min-w-14 items-center justify-center active:opacity-60"
-                onPress={() =>
-                  setValue(
-                    "steps",
-                    steps.filter((_, currentIndex) => currentIndex !== index),
-                    { shouldDirty: true },
-                  )
-                }
-              >
-                <Icon as={Trash2} className="size-5 text-muted-foreground" />
-              </Pressable>
-            </View>
-          ))}
-        </CardContent>
-      </Card>
+      <RecipeStepsEditor control={control} isSubmitting={isSubmitting} />
 
       <Card className="p-0">
         <CardContent className="p-4">
@@ -486,5 +349,161 @@ export default function SavedRecipeScreen() {
         Save changes
       </Button>
     </Screen>
+  );
+}
+
+function RecipeDetails({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) {
+  const router = useRouter();
+  return (
+    <Screen key="read">
+      <Stack.Screen options={{ title: "Recipe" }} />
+      <View className="gap-2">
+        <Text variant="h2" selectable>
+          {recipe.title}
+        </Text>
+        <Text variant="muted">
+          {recipe.servings ? `${recipe.servings} servings · ` : ""}
+          {recipe.household_id ? "Household recipe" : "Personal recipe"}
+        </Text>
+        {recipe.description ? <Text selectable>{recipe.description}</Text> : null}
+        {recipe.tags.length ? (
+          <Text className="text-primary" variant="small">
+            {recipe.tags.join(" · ")}
+          </Text>
+        ) : null}
+      </View>
+      <View className="gap-3">
+        <Text variant="h4">Ingredients</Text>
+        <Card className="gap-3">
+          {recipe.ingredients.length ? (
+            recipe.ingredients.map((ingredient) => (
+              <View key={ingredient.id} className="flex-row gap-3">
+                <Text className="text-primary">•</Text>
+                <View className="flex-1">
+                  <Text selectable>
+                    {[ingredient.quantity, ingredient.unit, ingredient.name]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </Text>
+                  {ingredient.note ? (
+                    <Text variant="muted" selectable>
+                      {ingredient.note}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))
+          ) : (
+            <Text variant="muted">No ingredients saved yet. Add them in Edit recipe.</Text>
+          )}
+        </Card>
+      </View>
+      <View className="gap-4">
+        <Text variant="h4">Method</Text>
+        {recipe.steps.length ? (
+          recipe.steps.map((step, index) => (
+            <View className="flex-row items-start gap-3" key={step.id}>
+              <View className="size-8 items-center justify-center rounded-full bg-primary-surface">
+                <Text variant="small" className="text-primary">
+                  {index + 1}
+                </Text>
+              </View>
+              <Text className="flex-1" selectable>
+                {step.instruction}
+              </Text>
+            </View>
+          ))
+        ) : (
+          <Text variant="muted">No instructions saved yet. Add them in Edit recipe.</Text>
+        )}
+      </View>
+      {recipe.notes ? (
+        <View className="gap-2">
+          <Text variant="h4">Notes</Text>
+          <Text selectable>{recipe.notes}</Text>
+        </View>
+      ) : null}
+      <Button
+        icon={<Icon as={Pencil} className="size-5 text-primary" />}
+        variant="outline"
+        onPress={onEdit}
+      >
+        Edit recipe
+      </Button>
+      <Button
+        icon={<Icon as={BookOpen} className="size-5 text-primary-foreground" />}
+        onPress={() =>
+          router.push({
+            pathname: "/chat",
+            params: {
+              prompt: `Build a grocery list for my saved recipe “${recipe.title}”. Ingredients: ${recipe.ingredients.map((item) => [item.quantity, item.unit, item.name].filter(Boolean).join(" ")).join(", ")}.`,
+            },
+          })
+        }
+      >
+        Plan groceries for this recipe
+      </Button>
+    </Screen>
+  );
+}
+
+function RecipeStepsEditor({
+  control,
+  isSubmitting,
+}: {
+  control: Control<RecipeFormValues>;
+  isSubmitting: boolean;
+}) {
+  const steps = useFieldArray({ control, name: "steps" });
+  return (
+    <Card className="p-0">
+      <CardHeader className="flex-row items-center justify-between p-4 pb-2">
+        <CardTitle>Steps</CardTitle>
+        <Button
+          icon={<Icon as={Plus} className="size-4 text-secondary-foreground" />}
+          disabled={isSubmitting}
+          onPress={() => steps.append({ instruction: "" }, { shouldFocus: false })}
+          size="sm"
+          variant="secondary"
+        >
+          Add
+        </Button>
+      </CardHeader>
+      <CardContent className="gap-3 p-4 pt-2">
+        {steps.fields.length === 0 ? (
+          <Text variant="muted">Add the first cooking instruction.</Text>
+        ) : null}
+        {steps.fields.map((step, index) => (
+          <View className="flex-row items-start gap-2" key={step.id}>
+            <View className="mt-2 size-7 items-center justify-center rounded-full bg-muted">
+              <Text className="font-bold" variant="small">
+                {String(index + 1)}
+              </Text>
+            </View>
+            <FormTextarea
+              disabled={isSubmitting}
+              accessibilityLabel={`Step ${index + 1}`}
+              className="flex-1"
+              containerClassName="flex-1"
+              control={control}
+              name={`steps.${index}.instruction`}
+              placeholder="Instruction"
+              rules={{
+                validate: (value) => value.trim().length > 0 || "Add an instruction.",
+              }}
+            />
+            <Pressable
+              disabled={isSubmitting}
+              accessibilityLabel={`Remove step ${index + 1}`}
+              accessibilityRole="button"
+              className="mt-2 min-h-14 min-w-14 items-center justify-center active:opacity-60"
+              onPress={() => steps.remove(index)}
+            >
+              <Icon as={Trash2} className="size-5 text-muted-foreground" />
+            </Pressable>
+          </View>
+        ))}
+      </CardContent>
+    </Card>
   );
 }

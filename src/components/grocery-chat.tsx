@@ -388,7 +388,7 @@ function ReasoningSection({
       return;
     }
 
-    startedAtRef.current ??= Date.now();
+    if (startedAtRef.current === null) startedAtRef.current = Date.now();
     const updateElapsed = () => {
       setElapsedSeconds(Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
     };

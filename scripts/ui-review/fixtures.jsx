@@ -29,8 +29,11 @@ const recipe = {
     ingredient("i3", "Greek yogurt", "1/2", "cup"),
   ],
   steps: [
-    { instruction: "Drain the chickpeas and warm them in a pan with olive oil." },
-    { instruction: "Stir lemon juice into the yogurt, then spoon over the chickpeas and greens." },
+    { id: "s1", instruction: "Drain the chickpeas and warm them in a pan with olive oil." },
+    {
+      id: "s2",
+      instruction: "Stir lemon juice into the yogurt, then spoon over the chickpeas and greens.",
+    },
   ],
   updated_at: now,
 };
@@ -52,6 +55,21 @@ const list = {
     },
   ],
 };
+let nextPartId = 0;
+function savedRecipeContent(content) {
+  return {
+    ...content,
+    ingredients: content.ingredients.map((item) => ({
+      ...item,
+      id: item.id ?? `ingredient-${++nextPartId}`,
+    })),
+    steps: content.steps.map((step) =>
+      typeof step === "string"
+        ? { instruction: step, id: `step-${++nextPartId}` }
+        : { ...step, id: step.id ?? `step-${++nextPartId}` },
+    ),
+  };
+}
 let households, lists, recipes;
 let view;
 const emptyGrocery = {
@@ -245,11 +263,10 @@ const api = {
   createRecipe: async (content, householdId) => {
     await wait();
     const created = {
-      ...content,
+      ...savedRecipeContent(content),
       id: `recipe-${Date.now()}`,
       household_id: householdId ?? null,
       updated_at: now,
-      steps: content.steps.map((step) => (typeof step === "string" ? { instruction: step } : step)),
     };
     recipes.unshift(created);
     return structuredClone(created);
@@ -257,7 +274,7 @@ const api = {
   updateRecipe: async (id, content) => {
     await wait();
     const saved = recipes.find((item) => item.id === id);
-    Object.assign(saved, content, { steps: content.steps.map((instruction) => ({ instruction })) });
+    Object.assign(saved, savedRecipeContent(content));
     return structuredClone(saved);
   },
   createHousehold: async (name) => {

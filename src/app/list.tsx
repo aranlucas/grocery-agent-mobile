@@ -22,7 +22,7 @@ import { Text } from "@/components/ui/text";
 import { useGroceryState } from "@/hooks/use-grocery-agent";
 import { useHouseholdApi } from "@/hooks/use-household-api";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
-import { cartSubtotal, pantryNames } from "@/lib/grocery-state";
+import { cartSubtotal, keyGroceryRows, pantryNames } from "@/lib/grocery-state";
 import { groceryQueryKeys } from "@/lib/query-keys";
 
 type GroceryRow = {
@@ -56,16 +56,112 @@ export default function GroceryListScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ save?: string | string[] }>();
   const requestSave = Array.isArray(params.save) ? params.save[0] : params.save;
-  const { api, userId } = useHouseholdApi();
-  const queryClient = useQueryClient();
   const { isRunning, error, send } = useGroceryAgent();
   const state = useGroceryState();
+  const matchCount = state.product_matches?.length ?? 0;
   const connection = useKrogerConnection();
   const { connected } = connection;
   const [mealOpen, setMealOpen] = useState(false);
   const [dealsOpen, setDealsOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(requestSave === "1");
+  const { list, cart, matchesByQuery, subtotal, rows } = useGroceryRows(state, connected);
+  const { householdsQuery, saveList, saveOpen, setSaveOpen, saveError } = useSavePlan(
+    list,
+    matchesByQuery,
+    requestSave,
+  );
+
+  if (!list.length && !cart.length && !state.meal_plan) {
+    return (
+      <Screen contentContainerClassName="grow justify-center">
+        <EmptyState
+          action={{
+            label: "Start planning",
+            onPress: () => router.replace("/chat"),
+          }}
+          className="w-full max-w-3xl flex-1 self-center bg-background"
+          description="Ask Grocery Agent for a recipe, meal plan, or budget-friendly list."
+          icon={<Icon as={ShoppingBasket} className="size-9 text-primary" />}
+          title="Your first plan starts in chat"
+        />
+      </Screen>
+    );
+  }
+
+  return (
+    <>
+      <Screen>
+        <GroceryListHeader
+          title={state.list_title}
+          itemCount={rows.length}
+          matchCount={matchCount}
+          subtotal={subtotal}
+        />
+        <Card className="overflow-hidden p-0">
+          <CardContent className="p-0">
+            {rows.map((item, index) => (
+              <GroceryItemRow isLast={index === rows.length - 1} item={item} key={item.key} />
+            ))}
+          </CardContent>
+        </Card>
+
+        <PlanNotes
+          state={state}
+          isRunning={isRunning}
+          mealOpen={mealOpen}
+          setMealOpen={setMealOpen}
+          dealsOpen={dealsOpen}
+          setDealsOpen={setDealsOpen}
+        />
+        {error ? <Alert title={error} variant="destructive" /> : null}
+        {saveList.data ? <Alert title={`${saveList.data.title} saved`} variant="success" /> : null}
+        <Button
+          icon={<Icon as={Save} className="size-5 text-secondary-foreground" />}
+          disabled={!list.length || isRunning || state.status !== "ready"}
+          size="lg"
+          variant="secondary"
+          onPress={() => setSaveOpen(true)}
+        >
+          Save list
+        </Button>
+        {connected ? (
+          <Button
+            icon={<Icon as={ShoppingCart} className="size-5 text-primary-foreground" />}
+            loading={isRunning}
+            disabled={!matchCount || state.status !== "ready"}
+            size="lg"
+            onPress={() => setConfirmOpen(true)}
+          >
+            Add to Kroger cart
+          </Button>
+        ) : (
+          <KrogerConnectionCard connection={connection} />
+        )}
+        <Button variant="ghost" onPress={() => router.push("/chat")}>
+          Refine in chat
+        </Button>
+      </Screen>
+      <AddToCartDialog
+        itemCount={matchCount}
+        subtotal={subtotal}
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onConfirm={() => void send(ADD_TO_CART_MESSAGE)}
+      />
+      <SaveResourceDialog
+        defaultTitle={state.list_title?.trim() || "Grocery list"}
+        error={saveError}
+        households={householdsQuery.data ?? []}
+        kind="list"
+        onConfirm={(title, householdId) => saveList.mutateAsync({ title, householdId })}
+        onOpenChange={setSaveOpen}
+        open={saveOpen}
+      />
+    </>
+  );
+}
+
+function useGroceryRows(state: ReturnType<typeof useGroceryState>, connected: boolean) {
   const list = useMemo(() => state.shopping_list ?? [], [state.shopping_list]);
   const cart = useMemo(() => state.cart ?? [], [state.cart]);
   const { matchesByName, matchesByQuery, matchesByUPC } = useMemo(() => {
@@ -91,39 +187,122 @@ export default function GroceryListScreen() {
   const subtotal = useMemo(() => cartSubtotal(cart), [cart]);
   const rows = useMemo(
     () =>
-      cart.length
-        ? cart.map((item) => {
-            const match =
-              (item.upc ? matchesByUPC.get(item.upc) : undefined) ?? matchesByName.get(item.name);
-            return {
-              name: item.name,
-              imageUrl: match?.image_url,
-              detail: `${item.quantity} · ${item.price !== undefined ? `$${item.price.toFixed(2)}` : "Price at checkout"}`,
-            };
-          })
-        : list.map((name) => {
-            const normalizedName = name.trim().toLocaleLowerCase();
-            const match = matchesByQuery.get(normalizedName);
-            const matchDetails = [
-              match?.size,
-              match?.price !== undefined ? `$${match.price.toFixed(2)}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            return {
-              name: match?.name ?? name,
-              imageUrl: match?.image_url,
-              detail: pantry.has(normalizedName)
-                ? "Already in pantry"
-                : match
-                  ? matchDetails || "Kroger match"
-                  : connected
-                    ? "No live match selected"
-                    : "Suggested item",
-            };
-          }),
+      keyGroceryRows(
+        cart.length
+          ? cart.map((item) => {
+              const match =
+                (item.upc ? matchesByUPC.get(item.upc) : undefined) ?? matchesByName.get(item.name);
+              return {
+                upc: item.upc,
+                name: item.name,
+                imageUrl: match?.image_url,
+                detail: `${item.quantity} · ${item.price !== undefined ? `$${item.price.toFixed(2)}` : "Price at checkout"}`,
+              };
+            })
+          : list.map((name) => {
+              const normalizedName = name.trim().toLocaleLowerCase();
+              const match = matchesByQuery.get(normalizedName);
+              const matchDetails = [
+                match?.size,
+                match?.price !== undefined ? `$${match.price.toFixed(2)}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return {
+                upc: match?.upc,
+                name: match?.name ?? name,
+                imageUrl: match?.image_url,
+                detail: pantry.has(normalizedName)
+                  ? "Already in pantry"
+                  : match
+                    ? matchDetails || "Kroger match"
+                    : connected
+                      ? "No live match selected"
+                      : "Suggested item",
+              };
+            }),
+      ),
     [cart, connected, list, matchesByName, matchesByQuery, matchesByUPC, pantry],
   );
+  return { list, cart, matchesByQuery, subtotal, rows };
+}
+
+function GroceryListHeader({
+  title,
+  itemCount,
+  matchCount,
+  subtotal,
+}: {
+  title?: string;
+  itemCount: number;
+  matchCount: number;
+  subtotal: number;
+}) {
+  return (
+    <View className="flex-row flex-wrap items-end justify-between gap-3">
+      <View className="min-w-0 flex-1">
+        <Text variant="h3">{title || "Your grocery list"}</Text>
+        <Text className="mt-1" variant="muted">
+          {itemCount} items · {matchCount} matched to Kroger
+        </Text>
+      </View>
+      {subtotal > 0 ? (
+        <View className="gap-1">
+          <Text variant="muted">Estimated subtotal</Text>
+          <Price amount={subtotal} textClassName="text-xl font-semibold text-foreground" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function PlanNotes({
+  state,
+  isRunning,
+  mealOpen,
+  setMealOpen,
+  dealsOpen,
+  setDealsOpen,
+}: {
+  state: ReturnType<typeof useGroceryState>;
+  isRunning: boolean;
+  mealOpen: boolean;
+  setMealOpen: (value: boolean) => void;
+  dealsOpen: boolean;
+  setDealsOpen: (value: boolean) => void;
+}) {
+  return (
+    <>
+      {state.meal_plan ? (
+        <Disclosure label="Meal plan" open={mealOpen} onOpenChange={setMealOpen}>
+          <MarkdownText content={state.meal_plan} />
+        </Disclosure>
+      ) : null}
+      {state.weekly_deals ? (
+        <Disclosure label="Weekly deals" open={dealsOpen} onOpenChange={setDealsOpen}>
+          <MarkdownText content={state.weekly_deals} />
+        </Disclosure>
+      ) : null}
+      {state.status !== "ready" ? (
+        <Text variant="muted">
+          {isRunning
+            ? "Your plan is still updating. You can save and add matched items when it’s ready."
+            : "Continue in chat to finish your grocery plan."}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+function useSavePlan(
+  list: string[],
+  matchesByQuery: ReturnType<typeof useGroceryRows>["matchesByQuery"],
+  requestSave?: string,
+) {
+  const router = useRouter();
+  const { api, userId } = useHouseholdApi();
+  const queryClient = useQueryClient();
+  const [saveOpen, setSaveOpen] = useState(requestSave === "1");
   const householdsQuery = useQuery({
     queryKey: groceryQueryKeys.households(userId),
     queryFn: api.listHouseholds,
@@ -158,120 +337,12 @@ export default function GroceryListScreen() {
     },
   });
 
-  if (!list.length && !cart.length && !state.meal_plan) {
-    return (
-      <Screen contentContainerClassName="grow justify-center">
-        <EmptyState
-          action={{
-            label: "Start planning",
-            onPress: () => router.replace("/chat"),
-          }}
-          className="w-full max-w-3xl flex-1 self-center bg-background"
-          description="Ask Grocery Agent for a recipe, meal plan, or budget-friendly list."
-          icon={<Icon as={ShoppingBasket} className="size-9 text-primary" />}
-          title="Your first plan starts in chat"
-        />
-      </Screen>
-    );
-  }
-
-  return (
-    <>
-      <Screen>
-        <View className="flex-row flex-wrap items-end justify-between gap-3">
-          <View className="min-w-0 flex-1">
-            <Text variant="h3">{state.list_title || "Your grocery list"}</Text>
-            <Text className="mt-1" variant="muted">
-              {rows.length} items · {state.product_matches?.length ?? 0} matched to Kroger
-            </Text>
-          </View>
-          {subtotal > 0 ? (
-            <View className="gap-1">
-              <Text variant="muted">Estimated subtotal</Text>
-              <Price amount={subtotal} textClassName="text-xl font-semibold text-foreground" />
-            </View>
-          ) : null}
-        </View>
-
-        <Card className="overflow-hidden p-0">
-          <CardContent className="p-0">
-            {rows.map((item, index) => (
-              <GroceryItemRow
-                isLast={index === rows.length - 1}
-                item={item}
-                key={`${item.name}-${index}`}
-              />
-            ))}
-          </CardContent>
-        </Card>
-
-        {state.meal_plan ? (
-          <Disclosure label="Meal plan" open={mealOpen} onOpenChange={setMealOpen}>
-            <MarkdownText content={state.meal_plan} />
-          </Disclosure>
-        ) : null}
-        {state.weekly_deals ? (
-          <Disclosure label="Weekly deals" open={dealsOpen} onOpenChange={setDealsOpen}>
-            <MarkdownText content={state.weekly_deals} />
-          </Disclosure>
-        ) : null}
-        {state.status !== "ready" ? (
-          <Text variant="muted">
-            {isRunning
-              ? "Your plan is still updating. You can save and add matched items when it’s ready."
-              : "Continue in chat to finish your grocery plan."}
-          </Text>
-        ) : null}
-        {error ? <Alert title={error} variant="destructive" /> : null}
-        {saveList.data ? <Alert title={`${saveList.data.title} saved`} variant="success" /> : null}
-        <Button
-          icon={<Icon as={Save} className="size-5 text-secondary-foreground" />}
-          disabled={!list.length || isRunning || state.status !== "ready"}
-          size="lg"
-          variant="secondary"
-          onPress={() => setSaveOpen(true)}
-        >
-          Save list
-        </Button>
-        {connected ? (
-          <Button
-            icon={<Icon as={ShoppingCart} className="size-5 text-primary-foreground" />}
-            loading={isRunning}
-            disabled={!state.product_matches?.length || state.status !== "ready"}
-            size="lg"
-            onPress={() => setConfirmOpen(true)}
-          >
-            Add to Kroger cart
-          </Button>
-        ) : (
-          <KrogerConnectionCard connection={connection} />
-        )}
-        <Button variant="ghost" onPress={() => router.push("/chat")}>
-          Refine in chat
-        </Button>
-      </Screen>
-      <AddToCartDialog
-        itemCount={state.product_matches?.length ?? 0}
-        subtotal={subtotal}
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        onConfirm={() => void send(ADD_TO_CART_MESSAGE)}
-      />
-      <SaveResourceDialog
-        defaultTitle={state.list_title?.trim() || "Grocery list"}
-        error={
-          saveList.error instanceof Error
-            ? saveList.error.message
-            : householdsQuery.error instanceof Error
-              ? householdsQuery.error.message
-              : undefined
-        }
-        households={householdsQuery.data ?? []}
-        kind="list"
-        onConfirm={(title, householdId) => saveList.mutateAsync({ title, householdId })}
-        onOpenChange={setSaveOpen}
-        open={saveOpen}
-      />
-    </>
-  );
+  const error = saveList.error instanceof Error ? saveList.error : householdsQuery.error;
+  return {
+    householdsQuery,
+    saveList,
+    saveOpen,
+    setSaveOpen,
+    saveError: error instanceof Error ? error.message : undefined,
+  };
 }
