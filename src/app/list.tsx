@@ -22,6 +22,7 @@ import { Text } from "@/components/ui/text";
 import { useGroceryState } from "@/hooks/use-grocery-agent";
 import { useHouseholdApi } from "@/hooks/use-household-api";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
+import { isChatSave, returnAfterChatSave } from "@/lib/chat-save-navigation";
 import { cartSubtotal, keyGroceryRows, pantryNames } from "@/lib/grocery-state";
 import { groceryQueryKeys } from "@/lib/query-keys";
 
@@ -55,7 +56,7 @@ const GroceryItemRow = memo(function GroceryItemRow({
 export default function GroceryListScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ save?: string | string[] }>();
-  const requestSave = Array.isArray(params.save) ? params.save[0] : params.save;
+  const fromChat = isChatSave(params.save);
   const { isRunning, error, send } = useGroceryAgent();
   const state = useGroceryState();
   const matchCount = state.product_matches?.length ?? 0;
@@ -68,7 +69,7 @@ export default function GroceryListScreen() {
   const { householdsQuery, saveList, saveOpen, setSaveOpen, saveError } = useSavePlan(
     list,
     matchesByQuery,
-    requestSave,
+    fromChat,
   );
 
   if (!list.length && !cart.length && !state.meal_plan) {
@@ -297,12 +298,12 @@ function PlanNotes({
 function useSavePlan(
   list: string[],
   matchesByQuery: ReturnType<typeof useGroceryRows>["matchesByQuery"],
-  requestSave?: string,
+  fromChat: boolean,
 ) {
   const router = useRouter();
   const { api, userId } = useHouseholdApi();
   const queryClient = useQueryClient();
-  const [saveOpen, setSaveOpen] = useState(requestSave === "1");
+  const [saveOpen, setSaveOpen] = useState(fromChat);
   const householdsQuery = useQuery({
     queryKey: groceryQueryKeys.households(userId),
     queryFn: api.listHouseholds,
@@ -320,10 +321,7 @@ function useSavePlan(
       ),
     onSuccess: async (saved) => {
       setSaveOpen(false);
-      if (requestSave === "1") {
-        if (router.canGoBack()) router.back();
-        else router.replace("/chat");
-      }
+      returnAfterChatSave(fromChat, router);
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: groceryQueryKeys.lists(userId, null),

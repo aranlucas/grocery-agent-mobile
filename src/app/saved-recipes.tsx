@@ -25,6 +25,7 @@ import { useGroceryState } from "@/hooks/use-grocery-agent";
 import { useSavedResources } from "@/hooks/use-saved-resources";
 
 import { groceryQueryKeys } from "@/lib/query-keys";
+import { isChatSave, returnAfterChatSave } from "@/lib/chat-save-navigation";
 
 export default function SavedRecipesScreen() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function SavedRecipesScreen() {
   const [scope, setScope] = useState<CollectionScope>("all");
   const [sort, setSort] = useState<CollectionSort>("recent");
   const params = useLocalSearchParams<{ save?: string | string[] }>();
-  const requestSave = Array.isArray(params.save) ? params.save[0] : params.save;
+  const fromChat = isChatSave(params.save);
   const { isRunning } = useGroceryAgent();
   const state = useGroceryState();
   const draft = state.recipe;
@@ -57,7 +58,7 @@ export default function SavedRecipesScreen() {
     (recipe) => `${recipe.description} ${recipe.tags.join(" ")}`,
   );
   const queryClient = useQueryClient();
-  const [saveOpen, setSaveOpen] = useState(requestSave === "1" && Boolean(draft));
+  const [saveOpen, setSaveOpen] = useState(fromChat && Boolean(draft));
   const saveRecipe = useMutation({
     mutationFn: ({ title, householdId }: { title: string; householdId?: string }) => {
       if (!draft) throw new Error("There is no recipe draft to save.");
@@ -76,10 +77,7 @@ export default function SavedRecipesScreen() {
     },
     onSuccess: async (saved) => {
       setSaveOpen(false);
-      if (requestSave === "1") {
-        if (router.canGoBack()) router.back();
-        else router.replace("/chat");
-      }
+      returnAfterChatSave(fromChat, router);
       await queryClient.invalidateQueries({
         queryKey: groceryQueryKeys.recipes(userId, saved.household_id),
       });
