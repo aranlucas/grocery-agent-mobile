@@ -19,26 +19,6 @@ function configure({ config }) {
     ...appJson.expo.extra,
     ...config.extra,
   };
-  // An isolated, credential-free simulator pilot. EAS production keeps its
-  // existing remote version source, identity, plugins, and environment.
-  if (process.env.GROCERY_FEEL_SIMULATOR === "1") {
-    return {
-      ...baseConfig,
-      name: "Grocery Agent Feel Pilot",
-      scheme: "grocery-agent-feel-pilot",
-      ios: {
-        ...baseConfig.ios,
-        bundleIdentifier: "dev.agents.grocery.feelpilot",
-        buildNumber: "1",
-      },
-      extra: {
-        ...baseExtra,
-        clerkPublishableKey: "",
-        copilotKitRuntimeUrl: "https://example.invalid/copilotkit",
-        marketingBaseUrl: "https://example.invalid/grocery",
-      },
-    };
-  }
   if (process.env.GROCERY_E2E === "1") {
     if (process.env.CI !== "1") throw new Error("GROCERY_E2E is restricted to CI.");
     return {
