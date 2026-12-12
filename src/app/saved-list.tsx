@@ -20,6 +20,7 @@ import { Text } from "@/components/ui/text";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useHouseholdApi } from "@/hooks/use-household-api";
+import { listRecovery } from "@/lib/list-recovery";
 import { groceryQueryKeys } from "@/lib/query-keys";
 import { firstParam } from "@/lib/utils";
 
@@ -43,12 +44,18 @@ export default function SavedListScreen() {
     handleSubmit,
     reset,
     resetField,
+    setValue,
   } = useSubmitForm<TitleForm>({ defaultValues: { title: "" } });
   const addItemForm = useSubmitForm<AddItemForm>({ defaultValues: { name: "" } });
   const list = listQuery.data;
   const keepDirtyValues = Object.keys(dirtyFields).length > 0;
-  const allowNavigation = useUnsavedChanges(Boolean(dirtyFields.title), () =>
-    reset({ title: list?.title ?? "" }),
+  const hasItemDraft = Boolean(addItemForm.formState.dirtyFields.name);
+  const allowNavigation = useUnsavedChanges(
+    Boolean(dirtyFields.title) || (hasItemDraft && !addItemForm.formState.isSubmitting),
+    () => {
+      reset({ title: list?.title ?? "" });
+      addItemForm.reset();
+    },
   );
 
   useEffect(() => {
@@ -62,8 +69,22 @@ export default function SavedListScreen() {
     userId,
     householdId: list?.household_id,
   });
+  const recovery = listRecovery(queryClient, userId, listId);
+  const reminder = useQuery(recovery.query);
+  const review = useMutation({
+    networkMode: "always",
+    mutationFn: async (restore: boolean) => {
+      const saved = reminder.data;
+      await recovery.clear();
+      if (!restore || !saved || saved === "unreadable") return;
+      if (saved.action === "Add") addItemForm.setValue("name", saved.value, { shouldDirty: true });
+      if (saved.action === "Rename list to") setValue("title", saved.value, { shouldDirty: true });
+    },
+  });
   const mutateList = useMutation({
     ...mutationOptions,
+    onMutate: recovery.onMutate,
+    onSettled: recovery.onSettled,
     onSuccess: async (updatedList, mutation) => {
       if (mutation.type === "title" && updatedList) {
         queryClient.setQueryData(listKey, updatedList);
@@ -71,7 +92,7 @@ export default function SavedListScreen() {
       }
       if (mutation.type === "add") addItemForm.reset();
       await mutationOptions.onSuccess(updatedList, mutation);
-      if (mutation.type === "title" && updatedList) {
+      if (mutation.type === "title" && updatedList && !hasItemDraft) {
         allowNavigation(() => {
           if (router.canGoBack()) router.back();
           else router.replace("/saved-lists");
@@ -80,7 +101,15 @@ export default function SavedListScreen() {
     },
   });
   const edits = useMutationState({ filters: listEditFilter(userId, listId) });
-  const busy = edits.some((edit) => edit.status === "pending");
+  const saving = edits.some((edit) => edit.status === "pending");
+  const interrupted = saving ? null : reminder.data;
+  const busy =
+    saving || reminder.isPending || reminder.isError || Boolean(interrupted) || review.isPending;
+  const reviewing =
+    review.isPending ||
+    !listQuery.isFetchedAfterMount ||
+    !listQuery.isSuccess ||
+    listQuery.fetchStatus !== "idle";
   const paused = edits.some((edit) => edit.isPaused);
   const editError = edits.at(-1)?.error;
   const saveTitle = handleSubmit(async ({ title }) => {
@@ -117,7 +146,11 @@ export default function SavedListScreen() {
       <Screen>
         <ErrorState
           title="You’re offline"
-          message="Reconnect to load this list."
+          message={
+            interrupted
+              ? "An edit was interrupted. Reconnect to review the saved list."
+              : "Reconnect to load this list."
+          }
           onRetry={() => void listQuery.refetch()}
         />
       </Screen>
@@ -157,7 +190,42 @@ export default function SavedListScreen() {
           onRetry={() => void listQuery.refetch()}
         />
       ) : null}
-      {busy ? (
+      {reminder.isError ? (
+        <ErrorState
+          inline
+          message="Couldn’t check for interrupted edits."
+          onRetry={() => void reminder.refetch()}
+        />
+      ) : null}
+      {interrupted ? (
+        <View className="gap-2">
+          <Alert
+            title={
+              interrupted === "unreadable"
+                ? "Couldn’t read the interrupted edit"
+                : `Interrupted edit: ${interrupted.action} “${interrupted.value}”`
+            }
+          >
+            <Text>Check the saved list below. This edit may already have gone through.</Text>
+          </Alert>
+          {listQuery.fetchStatus === "paused" ? (
+            <Text>Reconnect to check the latest list.</Text>
+          ) : null}
+          {interrupted !== "unreadable" &&
+          (interrupted.action === "Add" || interrupted.action === "Rename list to") ? (
+            <Button disabled={reviewing} onPress={() => review.mutate(true)}>
+              Restore draft
+            </Button>
+          ) : null}
+          <Button disabled={reviewing} variant="outline" onPress={() => review.mutate(false)}>
+            Keep saved list
+          </Button>
+          {review.isError ? (
+            <Alert variant="destructive" title="Couldn’t clear the interrupted edit. Try again." />
+          ) : null}
+        </View>
+      ) : null}
+      {saving ? (
         <Alert
           title={
             paused
