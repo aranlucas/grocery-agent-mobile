@@ -15,6 +15,7 @@ const list = {
 };
 let titleAttempts = 0;
 let addAttempts = 0;
+const confirmOats = Promise.withResolvers<void>();
 const server = createServer(async (request, response) => {
   if (
     request.headers.authorization !== "Bearer fixture-token" ||
@@ -38,8 +39,11 @@ const server = createServer(async (request, response) => {
   }
   if (request.method === "POST" && request.url === "/api/grocery/lists/fixture/items") {
     addAttempts++;
-    list.items.push({ id: "milk", name: body.items[0].name, quantity: 1, checked_at: null });
-    response.end(JSON.stringify(list.items));
+    const name: string = body.items[0].name;
+    if (name === "Oats") await confirmOats.promise;
+    const item = { id: name.toLowerCase(), name, quantity: 1, checked_at: null };
+    list.items.push(item);
+    response.end(JSON.stringify([item]));
     return;
   }
   response.end(JSON.stringify(list));
@@ -93,4 +97,26 @@ test("failed save retains the draft; retry persists it and items survive reopeni
   expect(titleAttempts).toBe(2);
   expect(addAttempts).toBe(1);
   expect(list.items.map((entry) => entry.name)).toEqual(["Milk"]);
+
+  // Hold the response until a fresh screen has read the still-pending edit.
+  try {
+    await item.fill("Oats");
+    await screen.getByRole("button", "Add grocery item").tap();
+    await expect(item).toBeDisabled();
+    await device.dismissKeyboard();
+    await device.back();
+    await openFixtureList.tap();
+    await expect(screen.getByText("Milk")).toBeVisible();
+    await expect(
+      screen.getByText("Saving changes. The list shows your last confirmed changes."),
+    ).toBeVisible();
+    await expect(title).toBeDisabled();
+    await expect(item).toBeDisabled();
+  } finally {
+    confirmOats.resolve();
+  }
+  await expect(screen.getByText("Oats")).toBeVisible();
+  await expect(title).toBeEnabled();
+  expect(addAttempts).toBe(2);
+  expect(list.items.map((entry) => entry.name)).toEqual(["Milk", "Oats"]);
 });
