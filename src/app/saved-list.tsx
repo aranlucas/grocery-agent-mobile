@@ -1,6 +1,6 @@
 import type { GroceryList } from "@/lib/household-api";
-import { listMutationOptions, type ListMutation } from "@/lib/list-mutations";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listEditFilter, listMutationOptions, type ListMutation } from "@/lib/list-mutations";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Save } from "lucide-react-native";
 import { useEffect } from "react";
@@ -79,7 +79,12 @@ export default function SavedListScreen() {
       }
     },
   });
+  const edits = useMutationState({ filters: listEditFilter(userId, listId) });
+  const busy = edits.some((edit) => edit.status === "pending");
+  const paused = edits.some((edit) => edit.isPaused);
+  const editError = edits.at(-1)?.error;
   const saveTitle = handleSubmit(async ({ title }) => {
+    if (busy) return;
     try {
       await mutateList.mutateAsync({ type: "title", listId, title: title.trim() });
     } catch {
@@ -87,6 +92,7 @@ export default function SavedListScreen() {
     }
   });
   const submitAddItem = addItemForm.handleSubmit(async ({ name }) => {
+    if (busy) return;
     try {
       await mutateList.mutateAsync({ type: "add", listId, name: name.trim() });
     } catch {
@@ -151,9 +157,18 @@ export default function SavedListScreen() {
           onRetry={() => void listQuery.refetch()}
         />
       ) : null}
+      {busy ? (
+        <Alert
+          title={
+            paused
+              ? "Waiting to reconnect. The list shows your last confirmed changes."
+              : "Saving changes. The list shows your last confirmed changes."
+          }
+        />
+      ) : null}
       <View className="gap-3">
         <FormInput
-          disabled={isSubmitting}
+          disabled={busy || isSubmitting}
           accessibilityLabel="Grocery list title"
           control={control}
           label="List title"
@@ -167,7 +182,7 @@ export default function SavedListScreen() {
         <Button
           accessibilityLabel="Save list title"
           loading={isSubmitting}
-          disabled={mutateList.isPending || !dirtyFields.title}
+          disabled={busy || !dirtyFields.title}
           icon={<Icon as={Save} className="size-4.5 text-primary" />}
           onPress={() => void saveTitle()}
           variant="outline"
@@ -176,10 +191,10 @@ export default function SavedListScreen() {
         </Button>
       </View>
 
-      <SavedListItems list={list} busy={mutateList.isPending} mutate={mutateList.mutate} />
+      <SavedListItems list={list} busy={busy} mutate={mutateList.mutate} />
       <View className="flex-row items-center gap-2">
         <FormInput
-          disabled={addItemForm.formState.isSubmitting}
+          disabled={busy || addItemForm.formState.isSubmitting}
           accessibilityLabel="New grocery item"
           className="flex-1"
           containerClassName="flex-1"
@@ -195,15 +210,15 @@ export default function SavedListScreen() {
         <Button
           aria-label="Add grocery item"
           loading={addItemForm.formState.isSubmitting}
-          disabled={mutateList.isPending}
+          disabled={busy}
           icon={<Icon as={Plus} className="size-5 text-primary-foreground" />}
           onPress={() => void submitAddItem()}
           size="icon"
         />
       </View>
 
-      {mutateList.error instanceof Error ? (
-        <Alert title={mutateList.error.message} variant="destructive" />
+      {editError instanceof Error ? (
+        <Alert title={editError.message} variant="destructive" />
       ) : null}
       {mutateList.isSuccess && mutateList.variables.type === "title" && !dirtyFields.title ? (
         <Alert title="List title saved" variant="success" />
