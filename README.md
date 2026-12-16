@@ -47,6 +47,6 @@ pnpm build   # Android and iOS JavaScript export with placeholder config
 
 The Husky `pre-commit` hook runs lint-staged (oxlint and oxfmt on staged files). The `pre-push` hook runs `expo-agent-cli install --fix` and `expo-agent-cli doctor`. If Expo changes `package.json` or `pnpm-lock.yaml`, the push stops so you can review and commit them; it also refuses to run while those files have uncommitted edits.
 
-Dependabot opens weekly grouped updates and [auto-merges](.github/workflows/dependabot-automerge.yml) them once CI passes. CI does not prove native compatibility, so check Expo, React Native and native-module updates on a device before a release.
+Dependabot groups weekly Actions and npm updates, excludes incompatible Expo-managed bumps, and [auto-merges](.github/workflows/dependabot-automerge.yml) them once CI passes. CI does not prove native compatibility, so check Expo, React Native and native-module updates on a device before a release.
 
 Conventions for code and agents are in [AGENTS.md](AGENTS.md), Android releases in [RELEASING.md](RELEASING.md), plans in [ROADMAP.md](ROADMAP.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
