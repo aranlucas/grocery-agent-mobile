@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
     alias: [
-      { find: /^@clerk\/expo$/, replacement: adapters },
+      { find: /^@\/shared-auth$/, replacement: adapters },
       { find: /^@copilotkit\/react-native\/headless$/, replacement: adapters },
     ],
   },

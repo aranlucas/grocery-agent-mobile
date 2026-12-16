@@ -4,7 +4,7 @@
 
 **From “what's for dinner?” to a shared list and a Kroger-ready cart.**
 
-Grocery Agent is an Expo app that turns meal ideas, busy weeks and budgets into a plan your household can shop together. It talks to the grocery agent on the [agents gateway](https://github.com/aranlucas/agents) and signs in with Clerk.
+Grocery Agent is an Expo app that turns meal ideas, busy weeks and budgets into a plan your household can shop together. It talks to the grocery agent on the [agents gateway](https://github.com/aranlucas/agents) and signs in with shared auth.
 
 ![Illustration of fresh groceries becoming a checked shared shopping list](docs/images/readme-cover.png)
 
@@ -25,11 +25,11 @@ Requirements: Node.js from [.node-version](.node-version), pnpm from [package.js
 
 ```sh
 pnpm install
-cp .env.example .env.local   # then set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+cp .env.example .env.local   # then set EXPO_PUBLIC_AUTH_CLIENT_ID
 pnpm start
 ```
 
-Only `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` is required. A `pk_test_` key selects the development gateway and any other key the production gateway, unless `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` is set. `EXPO_PUBLIC_GROCERY_MARKETING_URL` (privacy, terms, support links) defaults to the production site and `EXPO_PUBLIC_SENTRY_DSN` is optional.
+Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL explicitly to override the production gateway.
 
 `pnpm exec expo-agent-cli dev --android` (or `--ios`) builds and opens a development build. `pnpm web` serves the browser build at `https://grocery-mobile.localhost` through [Portless](https://github.com/vercel-labs/portless); the first run may ask for `sudo` to bind port 443.
 
@@ -50,3 +50,11 @@ The Husky `pre-commit` hook runs lint-staged (oxlint and oxfmt on staged files).
 Dependabot groups weekly Actions and npm updates, excludes incompatible Expo-managed bumps, and [auto-merges](.github/workflows/dependabot-automerge.yml) them once CI passes. CI does not prove native compatibility, so check Expo, React Native and native-module updates on a device before a release.
 
 Conventions for code and agents are in [AGENTS.md](AGENTS.md), Android releases in [RELEASING.md](RELEASING.md), plans in [ROADMAP.md](ROADMAP.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## Shared sign-in
+
+Native builds require an operator-created public client at https://auth.aranlucas.workers.dev/account/operator. Register `grocery-agent://auth/sso-callback` for development, preview and production (one client per environment). A custom Expo scheme changes this callback. Wait for the sidequest-labs/auth operator form update supporting public native clients. Set `token_endpoint_auth_method` to `none` and enable `authorization_code` with S256 PKCE and `refresh_token`. No secret or logout redirect is used. Sign-out clears this app’s session. The browser may still have an Auth session.
+
+Set EXPO_PUBLIC_AUTH_CLIENT_ID in each EAS environment or .env.local. Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL to https://agents-gateway-development.up.railway.app for development and preview or https://agents-gateway.up.railway.app for production. This URL is also the token audience. The gateway must already support GET /session. It verifies the access token and returns the stable subject. Native SecureStore holds only the refresh token. Scopes are agents:access and offline_access. Connecting Kroger separately requests mcp:tools for https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp. Reconnect when the short-lived shopping grant expires.
+
+Public sign-up is closed. For every member, an operator with D1_ACCOUNT_ID, D1_DATABASE_ID and D1_API_TOKEN set for Auth runs `pnpm run create-user member@example.test "Member"` in the auth repo and delivers the generated password securely. Existing members must have their prior IDs mapped on the gateway before cutover. No local database migration is needed. Use a native development build, not Expo Go.

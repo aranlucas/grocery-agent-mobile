@@ -41,7 +41,6 @@ export async function runAuthenticated<TResult>({
   try {
     token = await getToken();
   } catch {
-    // Clerk Core 3 throws ClerkOfflineError instead of returning null.
     throw new Error("You appear to be offline. Check your connection and try again.");
   }
   assertNotAborted(signal);
@@ -50,7 +49,6 @@ export async function runAuthenticated<TResult>({
   transport.setHeaders({
     ...transport.headers,
     Authorization: `Bearer ${token}`,
-    "x-clerk-user-id": userId,
   });
 
   return run();
@@ -69,9 +67,6 @@ export function readableError(error: unknown): string {
     const first = errors?.[0];
     if (first?.longMessage || first?.message) return first.longMessage ?? first.message ?? "";
   }
-  if (error instanceof Error && "clerkError" in error) {
-    const clerkError = error as Error & { longMessage?: string };
-    if (clerkError.longMessage) return clerkError.longMessage;
-  }
+
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }

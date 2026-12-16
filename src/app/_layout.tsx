@@ -1,7 +1,6 @@
 import "@/global.css";
-import { ClerkLoaded, ClerkLoading, ClerkProvider, Show } from "@clerk/expo";
-import { resourceCache } from "@clerk/expo/resource-cache";
-import { tokenCache } from "@clerk/expo/token-cache";
+import { AuthProvider, useAuth } from "@/shared-auth";
+import * as SecureStore from "expo-secure-store";
 import { PortalHost } from "@rn-primitives/portal";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -18,19 +17,31 @@ import { SignInScreen } from "@/components/sign-in-screen";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import { getClerkPublishableKey, getRuntimeUrl } from "@/lib/config";
+import { getAuthClientId, getRuntimeUrl } from "@/lib/config";
 import { Sentry } from "@/lib/sentry";
 
 const UniwindGestureHandlerRootView = withUniwind(GestureHandlerRootView);
 
-function configuration(): { clerkKey: string; runtimeUrl: string } | Error {
+function configuration(): { clientId: string; runtimeUrl: string } | Error {
   try {
-    return { clerkKey: getClerkPublishableKey(), runtimeUrl: getRuntimeUrl() };
+    return { clientId: getAuthClientId(), runtimeUrl: getRuntimeUrl() };
   } catch (error) {
     return error instanceof Error ? error : new Error("This build is missing required settings.");
   }
 }
 
+const tokenCache = { getToken: SecureStore.getItemAsync, saveToken: SecureStore.setItemAsync };
+function SessionGate({ children }: { children: React.ReactNode }) {
+  const { userId, isLoaded } = useAuth();
+  if (!isLoaded)
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background">
+        <Spinner accessibilityLabel="Restoring your session" size="lg" />
+        <Text>Getting your groceries ready…</Text>
+      </View>
+    );
+  return userId ? <QueryProvider key={userId}>{children}</QueryProvider> : <SignInScreen />;
+}
 function RootLayout() {
   const configured = configuration();
   const { theme } = useUniwind();
@@ -64,63 +75,45 @@ function RootLayout() {
           {configured instanceof Error ? (
             <ConfigurationError message={configured.message} />
           ) : (
-            <ClerkProvider
-              publishableKey={configured.clerkKey}
-              tokenCache={tokenCache}
-              __experimental_resourceCache={resourceCache}
-            >
-              <QueryProvider>
-                <ClerkLoading>
-                  <View className="flex-1 items-center justify-center gap-3 bg-background">
-                    <Spinner accessibilityLabel="Restoring your session" size="lg" />
-                    <Text variant="muted">Getting your groceries ready…</Text>
-                  </View>
-                </ClerkLoading>
-                <ClerkLoaded>
-                  <Show when="signed-out">
-                    <SignInScreen />
-                  </Show>
-                  <Show when="signed-in">
-                    <GroceryCopilotSession runtimeUrl={configured.runtimeUrl}>
-                      <ThemeProvider value={navigationTheme}>
-                        <Stack
-                          screenOptions={{
-                            contentStyle: { backgroundColor: background },
-                            headerBackButtonDisplayMode: "minimal",
-                            headerStyle: { backgroundColor: background },
-                            headerTintColor: foreground,
-                            headerTitleAlign: "center",
-                            headerShadowVisible: false,
-                            headerTitleStyle: { fontWeight: "600" },
-                          }}
-                        >
-                          <Stack.Screen name="index" options={{ title: "Grocery Agent" }} />
-                          <Stack.Screen name="chat" options={{ title: "Plan in chat" }} />
-                          <Stack.Screen name="list" options={{ title: "Your grocery plan" }} />
-                          <Stack.Screen name="saved-lists" options={{ title: "Saved lists" }} />
-                          <Stack.Screen name="saved-list" options={{ title: "Saved list" }} />
-                          <Stack.Screen name="saved-recipes" options={{ title: "Saved recipes" }} />
-                          <Stack.Screen name="saved-recipe" options={{ title: "Recipe" }} />
-                          <Stack.Screen name="households" options={{ title: "Households" }} />
-                          <Stack.Screen name="shared-list" options={{ title: "Shared list" }} />
-                          <Stack.Screen name="chat-history" options={{ title: "Chat history" }} />
-                          <Stack.Screen name="account" options={{ title: "Account" }} />
-                          <Stack.Screen
-                            name="report"
-                            options={{
-                              title: "Report a problem",
-                              presentation: "modal",
-                            }}
-                          />
-                          <Stack.Screen name="sso-callback" options={{ headerShown: false }} />
-                          <Stack.Screen name="kroger-callback" options={{ headerShown: false }} />
-                        </Stack>
-                      </ThemeProvider>
-                    </GroceryCopilotSession>
-                  </Show>
-                </ClerkLoaded>
-              </QueryProvider>
-            </ClerkProvider>
+            <AuthProvider {...configured} tokenCache={tokenCache}>
+              <SessionGate>
+                <GroceryCopilotSession runtimeUrl={configured.runtimeUrl}>
+                  <ThemeProvider value={navigationTheme}>
+                    <Stack
+                      screenOptions={{
+                        contentStyle: { backgroundColor: background },
+                        headerBackButtonDisplayMode: "minimal",
+                        headerStyle: { backgroundColor: background },
+                        headerTintColor: foreground,
+                        headerTitleAlign: "center",
+                        headerShadowVisible: false,
+                        headerTitleStyle: { fontWeight: "600" },
+                      }}
+                    >
+                      <Stack.Screen name="index" options={{ title: "Grocery Agent" }} />
+                      <Stack.Screen name="chat" options={{ title: "Plan in chat" }} />
+                      <Stack.Screen name="list" options={{ title: "Your grocery plan" }} />
+                      <Stack.Screen name="saved-lists" options={{ title: "Saved lists" }} />
+                      <Stack.Screen name="saved-list" options={{ title: "Saved list" }} />
+                      <Stack.Screen name="saved-recipes" options={{ title: "Saved recipes" }} />
+                      <Stack.Screen name="saved-recipe" options={{ title: "Recipe" }} />
+                      <Stack.Screen name="households" options={{ title: "Households" }} />
+                      <Stack.Screen name="shared-list" options={{ title: "Shared list" }} />
+                      <Stack.Screen name="chat-history" options={{ title: "Chat history" }} />
+                      <Stack.Screen name="account" options={{ title: "Account" }} />
+                      <Stack.Screen
+                        name="report"
+                        options={{
+                          title: "Report a problem",
+                          presentation: "modal",
+                        }}
+                      />
+                      <Stack.Screen name="auth/sso-callback" options={{ headerShown: false }} />
+                    </Stack>
+                  </ThemeProvider>
+                </GroceryCopilotSession>
+              </SessionGate>
+            </AuthProvider>
           )}
           <PortalHost />
         </KeyboardProvider>

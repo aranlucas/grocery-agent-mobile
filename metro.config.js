@@ -17,8 +17,8 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (process.env.GROCERY_E2E === "1") {
     if (process.env.CI !== "1") throw new Error("GROCERY_E2E is restricted to CI.");
     const path = require("node:path");
-    if (moduleName === "@clerk/expo") {
-      return { type: "sourceFile", filePath: path.join(__dirname, "e2e/fixtures/clerk.ts") };
+    if (moduleName === "@/shared-auth") {
+      return { type: "sourceFile", filePath: path.join(__dirname, "e2e/fixtures/auth.ts") };
     }
     const resolved = context.resolveRequest(context, moduleName, platform);
     const fixtures = {

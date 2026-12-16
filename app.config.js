@@ -4,16 +4,11 @@ function envOrFallback(name, fallback) {
   return process.env[name] || fallback || "";
 }
 
-function runtimeUrlForKey(clerkPublishableKey, productionRuntimeUrl) {
-  return clerkPublishableKey.startsWith("pk_test_")
-    ? "https://agents-gateway-development.up.railway.app"
-    : productionRuntimeUrl;
-}
-
 function configure({ config }) {
   const baseConfig = {
     ...appJson.expo,
     ...config,
+    scheme: config.scheme ?? appJson.expo.scheme,
   };
   const baseExtra = {
     ...appJson.expo.extra,
@@ -34,18 +29,17 @@ function configure({ config }) {
       extra: { ...baseExtra, copilotKitRuntimeUrl: "http://localhost:8855" },
     };
   }
-  const clerkPublishableKey = envOrFallback(
-    "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
-    baseExtra.clerkPublishableKey,
-  );
-  const localRuntimeUrl = runtimeUrlForKey(clerkPublishableKey, baseExtra.copilotKitRuntimeUrl);
+  const authClientId = envOrFallback("EXPO_PUBLIC_AUTH_CLIENT_ID", baseExtra.authClientId);
 
   return {
     ...baseConfig,
     extra: {
       ...baseExtra,
-      clerkPublishableKey,
-      copilotKitRuntimeUrl: envOrFallback("EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL", localRuntimeUrl),
+      authClientId,
+      copilotKitRuntimeUrl: envOrFallback(
+        "EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL",
+        baseExtra.copilotKitRuntimeUrl,
+      ),
       marketingBaseUrl: envOrFallback(
         "EXPO_PUBLIC_GROCERY_MARKETING_URL",
         baseExtra.marketingBaseUrl,

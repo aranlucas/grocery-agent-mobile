@@ -24,7 +24,7 @@ jobs:
       contents: write
     env:
       EXPO_NO_TELEMETRY: "1"
-      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_AUTH_CLIENT_ID: ${{ vars.EXPO_PUBLIC_AUTH_CLIENT_ID }}
       EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL: ${{ vars.EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL }}
       EXPO_PUBLIC_GROCERY_MARKETING_URL: ${{ vars.EXPO_PUBLIC_GROCERY_MARKETING_URL }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
@@ -55,8 +55,8 @@ jobs:
           if (!process.env.EXPO_TOKEN) {
             throw new Error('Set the EXPO_TOKEN repository secret for the existing EAS project.');
           }
-          if (!process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_live_')) {
-            throw new Error('Set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY to a production pk_live_ key.');
+          if (!process.env.EXPO_PUBLIC_AUTH_CLIENT_ID?.trim()) {
+            throw new Error('Set EXPO_PUBLIC_AUTH_CLIENT_ID to the production public client ID.');
           }
           for (const name of ['EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL', 'EXPO_PUBLIC_GROCERY_MARKETING_URL']) {
             const url = new URL(process.env[name] || '');

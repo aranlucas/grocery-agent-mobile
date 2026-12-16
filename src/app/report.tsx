@@ -4,7 +4,7 @@ import { X } from "lucide-react-native";
 import * as WebBrowser from "expo-web-browser";
 import { HeaderActionButton } from "@/components/header-action-button";
 import { getLegalLinks } from "@/lib/config";
-import { useAuth } from "@clerk/expo";
+import { useAuth } from "@/shared-auth";
 import { Linking, View } from "react-native";
 import { useWatch } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";

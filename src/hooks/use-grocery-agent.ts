@@ -1,5 +1,5 @@
 import { GROCERY_AGENT_ID } from "@/lib/grocery-contracts";
-import { useAuth } from "@clerk/expo";
+import { useAuth } from "@/shared-auth";
 import { useAgent, useCopilotKit, type UseAgentUpdate } from "@copilotkit/react-native/headless";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { runAuthenticated, readableError } from "@/lib/auth";
