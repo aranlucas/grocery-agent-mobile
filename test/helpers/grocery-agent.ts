@@ -15,7 +15,7 @@ export type FixtureAgent = {
 type Subscriber = { onError?: (event: CopilotErrorEvent) => void };
 type Session = ReturnType<typeof createSession>;
 
-// Only the external Clerk/Copilot hooks are replaced. The controller and its
+// Only the external shared auth/Copilot hooks are replaced. The controller and its
 // auth, snapshot, cancellation, and error-observation logic run unchanged.
 export const SessionContext = createContext<Session | null>(null);
 

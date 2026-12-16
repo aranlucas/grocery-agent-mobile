@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/expo";
+import { useAuth } from "@/shared-auth";
 import { useMemo } from "react";
 import { getRuntimeUrl } from "@/lib/config";
 import { createHouseholdApi, type HouseholdApi } from "@/lib/household-api";

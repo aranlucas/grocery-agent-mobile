@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 
 type AppExtra = {
-  clerkPublishableKey?: unknown;
+  authClientId?: unknown;
   copilotKitRuntimeUrl?: unknown;
   marketingBaseUrl?: unknown;
 };
@@ -21,10 +21,10 @@ function extra(): AppExtra {
   return Constants.expoConfig?.extra ?? {};
 }
 
-export function getClerkPublishableKey(): string {
-  const value = extra().clerkPublishableKey;
-  if (typeof value !== "string" || !value.startsWith("pk_")) {
-    throw new Error("Clerk sign-in is not configured for this build.");
+export function getAuthClientId(): string {
+  const value = extra().authClientId;
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error("Shared sign-in is not configured for this build.");
   }
   return value;
 }

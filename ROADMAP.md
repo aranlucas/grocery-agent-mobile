@@ -26,4 +26,4 @@ Each line is something a shopper can do once it ships.
 ## Known bugs
 
 - Android predictive Back is turned off because the native stack skipped the unsaved-changes prompt; the system back gesture animation is missing until that is fixed.
-- Sentry only propagates traces to the gateway when `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` is set, so builds that pick the gateway from the Clerk key lose gateway traces (`src/lib/sentry.ts`).
+- Sentry only propagates traces to the gateway when `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` is set, so builds that use the default gateway lose gateway traces (`src/lib/sentry.ts`).
