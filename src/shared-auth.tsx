@@ -1,3 +1,6 @@
+import { View } from "react-native";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
 import { AuthRequest, CodeChallengeMethod } from "expo-auth-session";
 import Constants from "expo-constants";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -26,6 +29,8 @@ export function AuthProvider({ children, ...options }: Options & { children: Rea
   const [session, setSession] = useState<Session | null>(null);
   const [store, setStore] = useState<{ token: string; expires: number }>();
   const [loaded, setLoaded] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [failedAttempt, setFailedAttempt] = useState<number>();
 
   const [client] = useState(() =>
     createSession(
@@ -41,8 +46,19 @@ export function AuthProvider({ children, ...options }: Options & { children: Rea
   );
 
   useEffect(() => {
-    void client.getToken().finally(() => setLoaded(true));
-  }, [client]);
+    let active = true;
+    void client.getToken().then(
+      () => {
+        if (active) setLoaded(true);
+      },
+      () => {
+        if (active) setFailedAttempt(retry);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, retry]);
   useEffect(() => {
     if (!store) return undefined;
 
@@ -65,6 +81,14 @@ export function AuthProvider({ children, ...options }: Options & { children: Rea
     }),
     [client, session, loaded, store?.token],
   );
+
+  if (!loaded && failedAttempt === retry)
+    return (
+      <View className="flex-1 justify-center gap-4 bg-background p-7">
+        <Text>Couldn’t restore your session. Check your connection and try again.</Text>
+        <Button onPress={() => setRetry((attempt) => attempt + 1)}>Retry</Button>
+      </View>
+    );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

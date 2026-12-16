@@ -108,7 +108,7 @@ function RootLayout() {
                           presentation: "modal",
                         }}
                       />
-                      <Stack.Screen name="sso-callback" options={{ headerShown: false }} />
+                      <Stack.Screen name="auth/sso-callback" options={{ headerShown: false }} />
                     </Stack>
                   </ThemeProvider>
                 </GroceryCopilotSession>

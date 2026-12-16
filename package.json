@@ -75,6 +75,7 @@
   "devDependencies": {
     "@aranlucas/oxforge": "^0.3.3",
     "@babel/core": "^7.29.19",
+    "@better-auth/core": "1.7.30",
     "@e2e-dev/mobile": "0.13.1",
     "@eslint/compat": "2.1.1",
     "@expo/agent-cli": "1.0.45",
