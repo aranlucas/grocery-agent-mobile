@@ -1,4 +1,4 @@
-import { useClerk, useUser } from "@clerk/expo";
+import { useAuth } from "@/shared-auth";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -26,13 +26,12 @@ import { Screen } from "@/components/ui/screen";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
-import { userInitials } from "@/lib/auth";
+
 import { getLegalLinks } from "@/lib/config";
 
 export default function AccountScreen() {
   const router = useRouter();
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const { signOut, userId } = useAuth();
   const connection = useKrogerConnection();
   const { connected, isLoading, reconnecting, connecting, error: connectionError } = connection;
   const [pageError, setPageError] = useState("");
@@ -49,18 +48,13 @@ export default function AccountScreen() {
   return (
     <Screen contentContainerClassName="gap-6">
       <View className="flex-row items-center gap-4">
-        <Avatar
-          accessibilityLabel={user?.fullName ?? "Account profile"}
-          fallback={userInitials(user)}
-          size="lg"
-          src={user?.imageUrl}
-        />
+        <Avatar accessibilityLabel={"Account profile"} fallback={"GA"} size="lg" />
         <View className="min-w-0 flex-1 gap-1">
           <Text selectable variant="h4">
-            {user?.fullName ?? "Grocery Agent member"}
+            {"Grocery Agent member"}
           </Text>
           <Text selectable variant="muted">
-            {user?.primaryEmailAddress?.emailAddress}
+            {userId}
           </Text>
         </View>
       </View>

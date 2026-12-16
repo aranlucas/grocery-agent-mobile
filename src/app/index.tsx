@@ -1,4 +1,3 @@
-import { useUser } from "@clerk/expo";
 import AccountCircle from "@expo/material-symbols/account_circle.xml";
 import { Stack, useRouter } from "expo-router";
 import {
@@ -24,16 +23,13 @@ import { useGroceryState } from "@/hooks/use-grocery-agent";
 
 export default function GroceryHomeScreen() {
   const router = useRouter();
-  const { user } = useUser();
   const state = useGroceryState();
   const itemCount = Math.max(state.shopping_list?.length ?? 0, state.cart?.length ?? 0);
   return (
     <>
       <Screen contentContainerClassName="gap-6">
         <View className="gap-1">
-          <Text variant="muted">
-            {user?.firstName ? `Hello, ${user.firstName}` : "Welcome to Grocery Agent"}
-          </Text>
+          <Text variant="muted">Welcome to Grocery Agent</Text>
           <Text variant="h2">Good meals start here.</Text>
         </View>
         <Card className="gap-4 border-primary/20 bg-primary-surface p-5">

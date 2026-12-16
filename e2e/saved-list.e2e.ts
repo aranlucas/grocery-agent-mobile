@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { afterAll, beforeAll, expect } from "e2e";
 import { test } from "@e2e-dev/mobile";
 
-// Real saved-list screen, RHF, Query and openapi-fetch; only Clerk identity and
+// Real saved-list screen, RHF, Query and openapi-fetch; only shared auth identity and
 // the remote service are controlled. No external accounts or production writes.
 const list = {
   id: "fixture",
@@ -17,10 +17,7 @@ let titleAttempts = 0;
 let addAttempts = 0;
 const confirmOats = Promise.withResolvers<void>();
 const server = createServer(async (request, response) => {
-  if (
-    request.headers.authorization !== "Bearer fixture-token" ||
-    request.headers["x-clerk-user-id"] !== "fixture-user"
-  ) {
+  if (request.headers.authorization !== "Bearer fixture-token") {
     response.writeHead(401).end();
     return;
   }

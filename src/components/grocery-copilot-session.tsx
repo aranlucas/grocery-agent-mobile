@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/expo";
+import { useAuth } from "@/shared-auth";
 import { CopilotKitProvider } from "@copilotkit/react-native/headless";
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentProps, type ReactNode, useMemo } from "react";
@@ -46,7 +46,7 @@ export function GroceryCopilotSession({
   runtimeUrl: string;
   children: ReactNode;
 }) {
-  const { getToken, isLoaded, userId } = useAuth();
+  const { getToken, isLoaded, userId, shoppingToken } = useAuth();
   const session = useQuery({
     queryKey: groceryQueryKeys.copilotSession(userId),
     queryFn: async () => {
@@ -68,10 +68,10 @@ export function GroceryCopilotSession({
   const headers = useMemo<Record<string, string>>(() => {
     if (!session.data) return EMPTY_HEADERS;
     return {
+      ...(shoppingToken ? { "X-Kroger-Access-Token": shoppingToken } : {}),
       Authorization: `Bearer ${session.data.token}`,
-      "x-clerk-user-id": session.data.userId,
     };
-  }, [session.data]);
+  }, [session.data, shoppingToken]);
 
   if (!isLoaded || session.isPending) {
     return (

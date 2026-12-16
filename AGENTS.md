@@ -6,7 +6,7 @@ Setup and commands are in [README.md](README.md). Run `pnpm check` and `pnpm tes
 
 - Style with Uniwind and the Tailwind v4 semantic tokens in `src/global.css`; no NativeWind and no `StyleSheet.create`. Tokens are physical pixels because Metro's 14px rem conversion shrinks text and touch targets.
 - Use the source-owned AniUI / React Native Reusables primitives in `src/components/ui/`. Add registry components one at a time and adapt them; never run `aniui init` over the app.
-- Let Expo Router own native headers and toolbars. Keep CopilotKit, markdown, Clerk and Kroger behavior in domain components.
+- Let Expo Router own native headers and toolbars. Keep CopilotKit, markdown, shared auth and Kroger behavior in domain components.
 - Layout: centered `max-w-3xl` content, `p-4 sm:p-6` gutters, automatic scroll insets, touch targets at least `min-h-14 min-w-14`.
 - Group with borders and semantic surfaces, not shadows, gradients or glass. Status needs an icon or words, never color alone.
 - Keep loading, empty, no-results and failed states distinct; a background failure must not hide content that already loaded.
