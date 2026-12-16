@@ -39,6 +39,7 @@ updates:
       - dependency-name: react
       - dependency-name: react-dom
       - dependency-name: react-native
+      - dependency-name: react-native-keyboard-controller
       - dependency-name: react-native-reanimated
       - dependency-name: react-native-svg
       - dependency-name: react-native-worklets
