@@ -16,7 +16,7 @@
     "typecheck": "GOMAXPROCS=2 tsc --noEmit -p tsconfig.json",
     "check": "pnpm lint && pnpm fmt:check && pnpm typecheck",
     "lint:fix": "expo lint --fix --max-warnings 0 && pnpm lint:tailwind --fix",
-    "validate": "pnpm check && pnpm test && pnpm exec expo install --check",
+    "validate": "pnpm check && pnpm test && pnpm exec expo install --check && pnpm build",
     "test": "vitest run",
     "review:ui": "node scripts/ui-review.mjs",
     "postinstall": "pnpm styles:prepare",

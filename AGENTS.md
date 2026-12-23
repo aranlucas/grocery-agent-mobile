@@ -2,6 +2,8 @@
 
 Setup and commands are in [README.md](README.md). Run `pnpm check` and `pnpm test` one at a time.
 
+Before you hand work back, run `pnpm validate`: lint, formatting, types, Vitest, Expo dependency versions and the Android and iOS JavaScript bundles. It needs no device, account or secrets. It does not compile native code, sign in or call the real gateway; the Android saved-list journey in [README.md](README.md#native-saved-list-journey) covers one native flow and needs an emulator.
+
 ## UI
 
 - Style with Uniwind and the Tailwind v4 semantic tokens in `src/global.css`; no NativeWind and no `StyleSheet.create`. Tokens are physical pixels because Metro's 14px rem conversion shrinks text and touch targets.

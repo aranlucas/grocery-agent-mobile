@@ -43,7 +43,22 @@ pnpm test    # Vitest
 pnpm build   # Android and iOS JavaScript export with placeholder config
 ```
 
-`pnpm validate` runs check, test and `expo install --check`. `pnpm fmt` fixes formatting. CI runs all of the above on every pull request.
+`pnpm validate` runs all of the above plus `expo install --check`, in that order, and needs no device or secrets (about a minute and a half on an M-series Mac). CI runs the same checks on every pull request. `pnpm fmt` fixes formatting.
+
+### Native saved-list journey
+
+`pnpm validate` does not open the app on a device. CI does, in the [reliability workflow](.github/workflows/reliability.yml): it builds a separate fixture app (`dev.agents.grocery.e2e`) that talks only to a local server started by the test, so no account is involved. To run it yourself you need JDK 17, the Android SDK and a running emulator:
+
+```sh
+export CI=1 GROCERY_E2E=1 EXPO_NO_DOTENV=1 SENTRY_DISABLE_AUTO_UPLOAD=true
+pnpm exec expo prebuild --platform android --no-install
+(cd android && ./gradlew :app:assembleRelease)
+adb reverse tcp:8855 tcp:8855
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+pnpm exec e2e run --target android
+```
+
+The generated `android/` project is the fixture app. Delete it before you build the real app with `pnpm android`.
 
 The Husky `pre-commit` hook runs lint-staged (oxlint and oxfmt on staged files). The `pre-push` hook runs `expo-agent-cli install --fix` and `expo-agent-cli doctor`. If Expo changes `package.json` or `pnpm-lock.yaml`, the push stops so you can review and commit them; it also refuses to run while those files have uncommitted edits.
 
