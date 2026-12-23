@@ -81,11 +81,11 @@ export function useSavedResources<T>({
       householdsQuery.isRefetching ||
       householdQueries.some((query) => query.isRefetching),
     refresh: async () => {
-      await Promise.all([
-        personalQuery.refetch(),
-        householdsQuery.refetch(),
-        ...householdQueries.map((query) => query.refetch()),
-      ]);
+      await Promise.all(
+        [personalQuery, householdsQuery, ...householdQueries].map((query) =>
+          query.refetch({ cancelRefetch: false }),
+        ),
+      );
     },
     queryError,
     resources,
