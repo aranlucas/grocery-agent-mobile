@@ -52,13 +52,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // Copied into a generated app where `@/review-fixtures` exists; see scripts/ui-review.mjs.
-    files: ["scripts/ui-review/**"],
-    rules: {
-      "import/no-unresolved": "off",
-    },
-  },
-  {
     files: ["src/components/ui/form.tsx", "src/hooks/use-grocery-agent.ts"],
     rules: {
       "react-hooks/refs": "off",

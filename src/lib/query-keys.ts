@@ -1,9 +1,5 @@
 export const groceryQueryKeys = {
   copilotSession: (userId: string | null | undefined) => ["shared-grocery-token", userId] as const,
-  krogerConnection: (userId: string | null | undefined) =>
-    ["shared-user", "kroger-connection", userId] as const,
-  krogerCallback: (userId: string | null | undefined) =>
-    ["kroger-connection-callback", userId] as const,
   households: (userId: string | null | undefined) => ["grocery-households", userId] as const,
   lists: (userId: string | null | undefined, householdId: string | null | undefined) =>
     ["grocery-lists", userId, householdId ?? "personal"] as const,
