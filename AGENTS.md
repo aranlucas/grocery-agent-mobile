@@ -74,6 +74,8 @@ For Expo or EAS work, start with the `expo-overview` skill when it is available 
 <!-- BEGIN EXPO PACKAGE SKILLS -->
 ## Package skills
 
+The linked files are generated, not committed. In a fresh clone, run `npx @expo/agent-cli skills:sync` first.
+
 Before using or modifying a package listed below, read its relevant skill for package-specific guidance. Each link for a row opens the same skill.
 
 | Package | Skill | Read |
