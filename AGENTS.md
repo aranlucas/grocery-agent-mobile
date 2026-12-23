@@ -6,6 +6,8 @@ Before you hand work back, run `pnpm validate`: lint, formatting, types, Vitest,
 
 PR titles must be Conventional Commits (`feat:`, `fix:`, `docs:` …): the title becomes the squash commit, and Release Please uses it to pick the next version. Never edit the version in `app.json` or `package.json` by hand; see [RELEASING.md](RELEASING.md).
 
+The package skills linked near the end of this file are generated, not committed. In a fresh clone, run `npx @expo/agent-cli skills:sync` first and leave its other edits to this file and `.gitignore` out of your commit.
+
 ## UI
 
 - Style with Uniwind and the Tailwind v4 semantic tokens in `src/global.css`; no NativeWind and no `StyleSheet.create`. Tokens are physical pixels because Metro's 14px rem conversion shrinks text and touch targets.
@@ -75,8 +77,6 @@ For Expo or EAS work, start with the `expo-overview` skill when it is available 
 
 <!-- BEGIN EXPO PACKAGE SKILLS -->
 ## Package skills
-
-The linked files are generated, not committed. In a fresh clone, run `npx @expo/agent-cli skills:sync` first.
 
 Before using or modifying a package listed below, read its relevant skill for package-specific guidance. Each link for a row opens the same skill.
 
