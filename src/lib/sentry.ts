@@ -1,7 +1,14 @@
 import * as Sentry from "@sentry/react-native";
+import { getRuntimeUrl } from "@/lib/config";
 
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
-const agentGateway = process.env.EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL;
+const tracePropagationTargets: (string | RegExp)[] = ["localhost"];
+try {
+  const gateway = getRuntimeUrl().replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
+  tracePropagationTargets.push(new RegExp("^" + gateway + "(?:[/?#]|$)"));
+} catch {
+  // The root layout displays configuration errors. Keep tracing local until then.
+}
 
 Sentry.init({
   dsn,
@@ -9,7 +16,7 @@ Sentry.init({
   environment: process.env.NODE_ENV,
   sendDefaultPii: false,
   tracesSampleRate: 1,
-  tracePropagationTargets: ["localhost", ...(agentGateway ? [agentGateway] : [])],
+  tracePropagationTargets,
 });
 
 export { Sentry };
