@@ -1,7 +1,7 @@
 import { expect } from "e2e";
 import { test as base } from "@e2e-dev/web";
 
-type Scenario = "content" | "error" | "signed-out";
+type Scenario = "content" | "empty" | "error" | "signed-out";
 const sharedList = "/shared-list?householdId=home-1&householdName=Maple%20House";
 
 // Real screens in a browser. Only the gateway, chat and sign-in are sample data.
@@ -58,5 +58,48 @@ test(
     await signIn.tap();
     await expect(home).toBeVisible();
     await expect(signIn).toBeHidden();
+  },
+);
+
+test(
+  "pantry: add, change quantity and remove; a failed add keeps the draft",
+  { platforms: ["web"] },
+  async ({ browser, screen, show }) => {
+    await show("/pantry", "content");
+    await expect(screen.getByText("Quantity 2.5")).toBeVisible();
+    await screen.getByRole("button", "Add one Rice").tap();
+    await expect(screen.getByText("Quantity 3.5")).toBeVisible();
+
+    const item = screen.getByRole("textbox", "Olive oil");
+    await browser.evaluate(() => {
+      const review = globalThis as unknown as { __groceryReview: { failNext(): void } };
+      review.__groceryReview.failNext();
+      return null;
+    });
+    await item.fill("Black beans");
+    await screen.getByRole("button", "Add to pantry").tap();
+    await expect(screen.getByText(/Could not reach Grocery Agent/)).toBeVisible();
+    await expect(item).toHaveValue("Black beans");
+    await screen.getByRole("button", "Add to pantry").tap();
+    await expect(screen.getByRole("button", "Remove Black beans")).toBeVisible();
+    await expect(item).toHaveValue("");
+
+    await screen.getByRole("button", "Remove Rice").tap();
+    await screen.getByRole("button", { name: "Remove", exact: true }).tap();
+    await expect(screen.getByRole("button", "Remove Rice")).toBeHidden();
+    await expect(screen.getByRole("button", "Remove Black beans")).toBeVisible();
+  },
+);
+
+test(
+  "pantry: empty and failed loads stay distinct",
+  { platforms: ["web"] },
+  async ({ screen, show }) => {
+    await show("/pantry", "empty");
+    await expect(screen.getByText("Your pantry is empty")).toBeVisible();
+    await expect(screen.getByRole("button", "Add to pantry")).toBeVisible();
+    await show("/pantry", "error");
+    await expect(screen.getByText("Couldn’t load your pantry")).toBeVisible();
+    await expect(screen.getByText("Your pantry is empty")).toBeHidden();
   },
 );

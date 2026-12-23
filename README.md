@@ -17,7 +17,8 @@ Start with a request like _“Plan five practical dinners for two people with a 
 1. **Plan in chat.** Ask for meal ideas, recipes or a grocery list and refine it in conversation.
 2. **Review the list.** Check items, quantities and matched products before shopping.
 3. **Shop when ready.** Connecting Kroger is optional. A connected account shows live products and prices and sends confirmed matches to your Kroger cart.
-4. **Keep what works.** Save lists and recipes, share lists with a household, and reopen a past chat from history.
+4. **Track your pantry.** Record what you already have and how much, so plans can skip it.
+5. **Keep what works.** Save lists and recipes, share lists with a household, and reopen a past chat from history.
 
 ## Run it
 
