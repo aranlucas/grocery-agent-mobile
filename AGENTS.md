@@ -4,7 +4,7 @@ Setup and commands are in [README.md](README.md). Run `pnpm check` and `pnpm tes
 
 Before you hand work back, run `pnpm validate`: lint, formatting, types, Vitest, Expo dependency versions, the sample-data screens in headless Chromium (`pnpm test:web`) and the Android and iOS JavaScript bundles. It needs no device, account or secrets, and takes about a minute and a half. If Chromium is missing, run `pnpm exec e2e-web install chromium` once. It does not compile native code, sign in or call the real gateway; the Android saved-list journey in [README.md](README.md#native-saved-list-journey) covers one native flow and needs an emulator.
 
-PR titles must be Conventional Commits (`feat:`, `fix:`, `docs:` …): the title becomes the squash commit, and Release Please uses it to pick the next version. Never edit the version in `app.json` or `package.json` by hand; see [RELEASING.md](RELEASING.md).
+PR titles must be Conventional Commits (`feat:`, `fix:`, `docs:` …): the title becomes the squash commit (in a one-commit PR, the commit subject does), and Release Please uses it to pick the next version. Never edit the version in `app.json` or `package.json` by hand; see [RELEASING.md](RELEASING.md).
 
 The package skills linked near the end of this file are generated, not committed. In a fresh clone, run `npx @expo/agent-cli skills:sync` first and leave its other edits to this file and `.gitignore` out of your commit.
 
