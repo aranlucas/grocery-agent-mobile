@@ -43,9 +43,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Generate Android project
         run: pnpm exec expo prebuild --platform android --no-install
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
       - name: Build isolated fixture APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64
       - name: Run deterministic native editor journey
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
