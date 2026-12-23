@@ -19,7 +19,8 @@ export default {
           executable: "node",
           args: ["scripts/ui-review.mjs"],
           env: { CI: "1", EXPO_NO_TELEMETRY: "1", PORT: "{port}" },
-          startupTimeout: 120_000,
+          // A cold bundle takes about 80s on a CI runner that is also building the native exports.
+          startupTimeout: 300_000,
           log: ".e2e/logs/ui-review.log",
         },
       },
