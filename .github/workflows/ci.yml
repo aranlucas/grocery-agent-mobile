@@ -55,6 +55,9 @@ jobs:
           - name: Test
             run: pnpm test
 
+          - name: Test the sample-data screens in a browser
+            run: pnpm exec e2e-web install chromium --with-deps && pnpm test:web
+
           - name: Check Expo dependency versions
             run: pnpm exec expo install --check
 

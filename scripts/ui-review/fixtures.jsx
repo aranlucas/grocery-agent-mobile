@@ -178,12 +178,14 @@ function publish(patch) {
   listeners.forEach((fn) => fn());
 }
 function useReview() {
+  const getView = () => view;
   return useSyncExternalStore(
     (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    () => view,
+    getView,
+    getView, // The web build renders each page on the server first.
   );
 }
 async function wait() {

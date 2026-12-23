@@ -95,6 +95,8 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006"'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Install the browser for the web tests
+        run: pnpm exec e2e-web install chromium --with-deps
       - name: Validate release commit
         run: pnpm validate
       - name: Build signed release APK

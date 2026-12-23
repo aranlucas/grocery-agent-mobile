@@ -38,12 +38,15 @@ Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL explicitly to override the production gat
 Run checks one at a time:
 
 ```sh
-pnpm check   # lint, formatting, TypeScript
-pnpm test    # Vitest
-pnpm build   # Android and iOS JavaScript export with placeholder config
+pnpm check      # lint, formatting, TypeScript
+pnpm test       # Vitest
+pnpm test:web   # real screens on local sample data, in headless Chromium
+pnpm build      # Android and iOS JavaScript export with placeholder config
 ```
 
 `pnpm validate` runs all of the above plus `expo install --check`, in that order, and needs no device or secrets (about a minute and a half on an M-series Mac). CI runs the same checks on every pull request. `pnpm fmt` fixes formatting.
+
+`pnpm test:web` needs Chromium once per machine: `pnpm exec e2e-web install chromium`. It starts the `review:ui` workspace on a free port and stops it afterwards.
 
 ### Native saved-list journey
 

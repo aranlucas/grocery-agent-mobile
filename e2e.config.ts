@@ -1,5 +1,6 @@
 import type { E2EConfig } from "e2e";
 import { mobile } from "@e2e-dev/mobile";
+import { web } from "@e2e-dev/web";
 
 export default {
   targets: [
@@ -7,6 +8,21 @@ export default {
       name: "android",
       engine: mobile({ platform: "android" }),
       app: { bundleId: "dev.agents.grocery.e2e" },
+    },
+    {
+      // The real screens on the local sample data from scripts/ui-review/fixtures.jsx.
+      name: "web",
+      engine: web(),
+      app: {
+        url: "http://127.0.0.1:0",
+        command: {
+          executable: "node",
+          args: ["scripts/ui-review.mjs"],
+          env: { CI: "1", EXPO_NO_TELEMETRY: "1", PORT: "{port}" },
+          startupTimeout: 120_000,
+          log: ".e2e/logs/ui-review.log",
+        },
+      },
     },
   ],
   tests: ["e2e/*.e2e.ts"],
