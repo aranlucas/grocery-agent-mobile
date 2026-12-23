@@ -54,7 +54,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
-    "lucide-react-native": "^1.95.0",
+    "lucide-react-native": "^1.96.0",
     "openapi-fetch": "^0.17.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -74,7 +74,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@aranlucas/oxforge": "^0.3.4",
+    "@aranlucas/oxforge": "^0.4.0",
     "@babel/core": "^7.29.19",
     "@better-auth/core": "1.7.31",
     "@e2e-dev/mobile": "0.13.1",
