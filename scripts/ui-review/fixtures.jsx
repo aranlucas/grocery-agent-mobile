@@ -71,7 +71,7 @@ function savedRecipeContent(content) {
     ),
   };
 }
-let households, lists, recipes;
+let households, lists, recipes, pantry;
 let view;
 const emptyGrocery = {
   shopping_list: [],
@@ -119,6 +119,12 @@ function initialize(next = "content") {
           household_id: "home-1",
           tags: ["Pasta"],
         },
+      ];
+  pantry = empty
+    ? []
+    : [
+        { name: "Olive oil", quantity: 1, added_at: now },
+        { name: "Rice", quantity: 2.5, added_at: now },
       ];
   view = {
     revision: (view?.revision ?? 0) + 1,
@@ -178,12 +184,14 @@ function publish(patch) {
   listeners.forEach((fn) => fn());
 }
 function useReview() {
+  const getView = () => view;
   return useSyncExternalStore(
     (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    () => view,
+    getView,
+    getView, // The web build renders each page on the server first.
   );
 }
 async function wait() {
@@ -200,6 +208,27 @@ const getList = (id) => {
   return result;
 };
 const api = {
+  listPantry: async () => {
+    await wait();
+    return structuredClone(pantry);
+  },
+  addPantryItem: async (name, quantity) => {
+    await wait();
+    const saved = pantry.find((item) => item.name.toLowerCase() === name.toLowerCase());
+    if (saved) saved.quantity += quantity;
+    else pantry.push({ name, quantity, added_at: now });
+    return structuredClone(pantry);
+  },
+  setPantryItemQuantity: async (name, quantity) => {
+    await wait();
+    pantry.find((item) => item.name === name).quantity = quantity;
+    return structuredClone(pantry);
+  },
+  removePantryItem: async (name) => {
+    await wait();
+    pantry = pantry.filter((item) => item.name !== name);
+    return structuredClone(pantry);
+  },
   listHouseholds: async () => {
     await wait();
     return structuredClone(households);
@@ -404,5 +433,5 @@ globalThis.__groceryReview = {
   failNext: () => {
     failNext = true;
   },
-  snapshot: () => ({ scenario, lists, households, recipes }),
+  snapshot: () => ({ scenario, lists, households, recipes, pantry }),
 };

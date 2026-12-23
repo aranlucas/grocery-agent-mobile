@@ -17,7 +17,8 @@ Start with a request like _“Plan five practical dinners for two people with a 
 1. **Plan in chat.** Ask for meal ideas, recipes or a grocery list and refine it in conversation.
 2. **Review the list.** Check items, quantities and matched products before shopping.
 3. **Shop when ready.** Connecting Kroger is optional. A connected account shows live products and prices and sends confirmed matches to your Kroger cart.
-4. **Keep what works.** Save lists and recipes, share lists with a household, and reopen a past chat from history.
+4. **Track your pantry.** Record what you already have and how much, so plans can skip it.
+5. **Keep what works.** Save lists and recipes, share lists with a household, and reopen a past chat from history.
 
 ## Run it
 
@@ -38,12 +39,30 @@ Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL explicitly to override the production gat
 Run checks one at a time:
 
 ```sh
-pnpm check   # lint, formatting, TypeScript
-pnpm test    # Vitest
-pnpm build   # Android and iOS JavaScript export with placeholder config
+pnpm check      # lint, formatting, TypeScript
+pnpm test       # Vitest
+pnpm test:web   # real screens on local sample data, in headless Chromium
+pnpm build      # Android and iOS JavaScript export with placeholder config
 ```
 
-`pnpm validate` runs check, test and `expo install --check`. `pnpm fmt` fixes formatting. CI runs all of the above on every pull request.
+`pnpm validate` runs all of the above plus `expo install --check`, in that order, and needs no device or secrets (about a minute and a half on an M-series Mac). CI runs the same checks on every pull request. `pnpm fmt` fixes formatting.
+
+`pnpm test:web` needs Chromium once per machine: `pnpm exec e2e-web install chromium`. It starts the `review:ui` workspace on a free port and stops it afterwards.
+
+### Native saved-list journey
+
+`pnpm validate` does not open the app on a device. CI does, in the [reliability workflow](.github/workflows/reliability.yml): it builds a separate fixture app (`dev.agents.grocery.e2e`) that talks only to a local server started by the test, so no account is involved. To run it yourself you need JDK 17, the Android SDK and a running emulator:
+
+```sh
+export CI=1 GROCERY_E2E=1 EXPO_NO_DOTENV=1 SENTRY_DISABLE_AUTO_UPLOAD=true
+pnpm exec expo prebuild --platform android --no-install
+(cd android && ./gradlew :app:assembleRelease)
+adb reverse tcp:8855 tcp:8855
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+pnpm exec e2e run --target android
+```
+
+The generated `android/` project is the fixture app. Delete it before you build the real app with `pnpm android`.
 
 The Husky `pre-commit` hook runs lint-staged (oxlint and oxfmt on staged files). The `pre-push` hook runs `expo-agent-cli install --fix` and `expo-agent-cli doctor`. If Expo changes `package.json` or `pnpm-lock.yaml`, the push stops so you can review and commit them; it also refuses to run while those files have uncommitted edits.
 

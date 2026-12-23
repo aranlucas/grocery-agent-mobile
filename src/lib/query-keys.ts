@@ -5,6 +5,7 @@ export const groceryQueryKeys = {
     ["grocery-lists", userId, householdId ?? "personal"] as const,
   list: (userId: string | null | undefined, listId: string | null | undefined) =>
     ["grocery-list", userId, listId] as const,
+  pantry: (userId: string | null | undefined) => ["grocery-pantry", userId] as const,
   recipes: (userId: string | null | undefined, householdId?: string | null) =>
     ["grocery-recipes", userId, householdId ?? "personal"] as const,
   recipe: (userId: string | null | undefined, recipeId: string | null | undefined) =>

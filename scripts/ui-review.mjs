@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 const source = resolve(import.meta.dirname, "..");
 const target = mkdtempSync(join(tmpdir(), "grocery-ui-review-"));
+process.on("exit", () => rmSync(target, { recursive: true, force: true }));
 for (const name of [
   "src",
   "index.js",
@@ -44,16 +45,20 @@ module.exports = withUniwindConfig(config, { cssEntryFile: './src/global.css', d
 `,
 );
 mkdirSync(join(target, ".expo"), { recursive: true });
+// Metro's shared cache stores the route folder of the workspace that filled it.
+const cache = join(target, ".cache");
+mkdirSync(cache);
 console.log(
   `UI review workspace: ${target}\nLocal sample data only. Set scenarios using globalThis.__groceryReview.scenario('content' | 'empty' | 'loading' | 'error' | 'connected' | 'chat-error' | 'signed-out').`,
 );
 const child = spawn(
   join(source, "node_modules/.bin/expo-agent-cli"),
-  ["start", "--dev-client", "--port", "8082"],
+  ["start", "--dev-client", "--port", process.env.PORT ?? "8082"],
   {
     cwd: target,
     env: {
       ...process.env,
+      TMPDIR: cache,
       EXPO_PUBLIC_AUTH_CLIENT_ID: "review-client",
       EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL: "https://example.invalid",
       EXPO_PUBLIC_SENTRY_DSN: "",
@@ -61,4 +66,5 @@ const child = spawn(
     stdio: "inherit",
   },
 );
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
 child.on("exit", (code) => process.exit(code ?? 0));

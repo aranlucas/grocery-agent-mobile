@@ -7,6 +7,7 @@ import {
   History,
   ListChecks,
   MessageSquareText,
+  Refrigerator,
   ShoppingBasket,
   Users,
 } from "lucide-react-native";
@@ -61,6 +62,14 @@ export default function GroceryHomeScreen() {
                   : "Review your list, product matches, and cart"
               }
               onPress={() => router.push("/list")}
+            />
+            <Separator className="ms-17" />
+            <NavigationRow
+              testID="home-pantry"
+              icon={Refrigerator}
+              title="Pantry"
+              description="Keep track of what you already have"
+              onPress={() => router.push("/pantry")}
             />
             <Separator className="ms-17" />
             <NavigationRow

@@ -11,6 +11,7 @@ import {
   Flag,
   ListChecks,
   LogOut,
+  Refrigerator,
   Shield,
   ShoppingBasket,
   Trash2,
@@ -97,6 +98,12 @@ export default function AccountScreen() {
             icon={ShoppingBasket}
             title="Grocery plan"
             onPress={() => router.push("/list")}
+          />
+          <Separator className="ms-17" />
+          <NavigationRow
+            icon={Refrigerator}
+            title="Pantry"
+            onPress={() => router.push("/pantry")}
           />
           <Separator className="ms-17" />
           <NavigationRow

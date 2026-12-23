@@ -93,6 +93,7 @@ function RootLayout() {
                       <Stack.Screen name="index" options={{ title: "Grocery Agent" }} />
                       <Stack.Screen name="chat" options={{ title: "Plan in chat" }} />
                       <Stack.Screen name="list" options={{ title: "Your grocery plan" }} />
+                      <Stack.Screen name="pantry" options={{ title: "Pantry" }} />
                       <Stack.Screen name="saved-lists" options={{ title: "Saved lists" }} />
                       <Stack.Screen name="saved-list" options={{ title: "Saved list" }} />
                       <Stack.Screen name="saved-recipes" options={{ title: "Saved recipes" }} />

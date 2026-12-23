@@ -18,6 +18,7 @@ export type NewRecipeIngredient = GrocerySchema["NewIngredient"];
 export type RecipeContent = GrocerySchema["RecipeContent"];
 export type NewGroceryListItem = GrocerySchema["NewItem"];
 export type GroceryListItemPatch = GrocerySchema["ItemPatch"];
+export type PantryItem = GrocerySchema["PantryItem"];
 
 export class HouseholdApiError extends Error {
   constructor(
@@ -70,6 +71,7 @@ export function createHouseholdApi({
 
   async function request<TResult>(
     execute: (headers: Record<string, string>) => Promise<ApiResult<TResult>>,
+    failure = "The shared list request failed. Try again.",
   ): Promise<TResult> {
     const transport = {
       headers: { Accept: "application/json" } as Record<string, string>,
@@ -95,7 +97,7 @@ export function createHouseholdApi({
         if (!result.response.ok) {
           const code = errorCode(result.error);
           throw new HouseholdApiError(
-            (code && errorMessages[code]) || "The shared list request failed. Try again.",
+            (code && errorMessages[code]) || failure,
             result.response.status,
             code,
           );
@@ -105,7 +107,26 @@ export function createHouseholdApi({
     });
   }
 
+  // Every pantry endpoint answers with the whole pantry after the change.
+  const requestPantry = async (
+    execute: (headers: Record<string, string>) => Promise<ApiResult<{ items: PantryItem[] }>>,
+  ) => (await request(execute, "The pantry request failed. Try again.")).items;
+
   return {
+    listPantry: () => requestPantry((headers) => client.GET("/api/grocery/pantry", { headers })),
+    // The gateway adds the quantity to an item that is already in the pantry.
+    addPantryItem: (name: string, quantity: number) =>
+      requestPantry((headers) =>
+        client.POST("/api/grocery/pantry", { headers, body: { items: [{ name, quantity }] } }),
+      ),
+    setPantryItemQuantity: (name: string, quantity: number) =>
+      requestPantry((headers) =>
+        client.POST("/api/grocery/pantry/quantity", { headers, body: { name, quantity } }),
+      ),
+    removePantryItem: (name: string) =>
+      requestPantry((headers) =>
+        client.POST("/api/grocery/pantry/remove", { headers, body: { names: [name] } }),
+      ),
     listHouseholds: () =>
       request<Household[]>((headers) => client.GET("/api/grocery/households", { headers })),
     createHousehold: (name: string) =>

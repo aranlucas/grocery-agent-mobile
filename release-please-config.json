@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "cac3b1d90e1a9dae87b0eae8273c47d0fcaa9fa7",
+  "draft": true,
+  "force-tag-creation": true,
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "grocery-mobile",
+      "component": "grocery",
+      "extra-files": [{ "type": "json", "path": "app.json", "jsonpath": "$.expo.version" }]
+    }
+  }
+}

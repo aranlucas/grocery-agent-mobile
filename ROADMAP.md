@@ -4,7 +4,6 @@ Each line is something a shopper can do once it ships.
 
 ## Now
 
-- See and edit my pantry in the app, so plans skip what I already have (the gateway's `/pantry` endpoints exist; the app only reads pantry from chat state).
 - Pick my Kroger store in the app instead of asking the agent (`/preferred-store` exists).
 - Delete or rename a conversation from chat history (app side of the gateway's planned endpoints).
 
