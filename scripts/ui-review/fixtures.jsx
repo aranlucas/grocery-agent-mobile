@@ -2,6 +2,7 @@
 // workspace by ui-review.mjs. The production app never imports it.
 import { useEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+const reviewUserId = "ui-review-user";
 const listeners = new Set();
 let client;
 let failNext = false;
@@ -176,7 +177,7 @@ function publish(patch) {
   view = { ...view, ...patch, revision: view.revision + 1 };
   listeners.forEach((fn) => fn());
 }
-export function useReview() {
+function useReview() {
   return useSyncExternalStore(
     (fn) => {
       listeners.add(fn);
@@ -301,7 +302,7 @@ const api = {
 };
 export function useHouseholdApi() {
   useReview();
-  return { api, userId: "ui-review-user" };
+  return { api, userId: reviewUserId };
 }
 export function useGroceryState() {
   return useReview().grocery;
@@ -367,20 +368,6 @@ export function useGroceryAgent() {
     fetchMoreThreads: () => {},
   };
 }
-export function useKrogerConnection() {
-  const state = useReview();
-  return {
-    connected: state.connected,
-    isLoading: false,
-    error: "",
-    connect: async () => {
-      publish({ connected: true });
-    },
-    reconnect: async () => {},
-    refresh: async () => {},
-    clearError: () => {},
-  };
-}
 export function GroceryCopilotSession({ children }) {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -396,14 +383,22 @@ export function GroceryCopilotSession({ children }) {
   return children;
 }
 export const GroceryAgentProvider = ({ children }) => children;
-export const reviewUser = {
-  id: "ui-review-user",
-  firstName: "Alex",
-  fullName: "Alex Morgan",
-  primaryEmailAddress: { emailAddress: "alex@example.test" },
-  externalAccounts: [],
-  reload: async () => reviewUser,
-};
+export const AuthProvider = ({ children }) => children;
+export function useAuth() {
+  const state = useReview();
+  return {
+    userId: state.signedIn ? reviewUserId : null,
+    isLoaded: true,
+    getToken: async () => "local-fixture",
+    signIn: async () => initialize("content"),
+    signOut: async () => initialize("signed-out"),
+    connectShopping: async () => {
+      await wait();
+      publish({ connected: true });
+    },
+    shoppingToken: state.connected ? "fixture" : undefined,
+  };
+}
 globalThis.__groceryReview = {
   scenario: initialize,
   failNext: () => {
