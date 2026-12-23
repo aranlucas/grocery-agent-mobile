@@ -3,6 +3,10 @@ name: Release Android APK
 on:
   workflow_dispatch:
     inputs:
+      tag:
+        description: Tag that Release Please created, such as grocery-v1.2.3
+        type: string
+        required: true
       prerelease:
         description: Mark this version as a prerelease
         type: boolean
@@ -29,10 +33,10 @@ jobs:
       EXPO_PUBLIC_GROCERY_MARKETING_URL: ${{ vars.EXPO_PUBLIC_GROCERY_MARKETING_URL }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
     steps:
-      - name: Checkout release commit
+      - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - name: Set up pnpm and Node.js
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -43,6 +47,7 @@ jobs:
         id: release
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, readFileSync } from 'node:fs';
@@ -51,6 +56,9 @@ jobs:
           const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
           if (!/^\d+\.\d+\.\d+$/.test(version) || expo.version !== version) {
             throw new Error('app.json and package.json must have the same x.y.z version.');
+          }
+          if (process.env.RELEASE_TAG !== `grocery-v${version}`) {
+            throw new Error(`The tag must be grocery-v${version}, the version in app.json.`);
           }
           if (!process.env.EXPO_TOKEN) {
             throw new Error('Set the EXPO_TOKEN repository secret for the existing EAS project.');
@@ -64,22 +72,18 @@ jobs:
               throw new Error(`${name} must be an HTTPS production URL.`);
             }
           }
-          appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntag=grocery-v${version}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
           NODE
-      - name: Require an unused release version
+      - name: Require an unpublished draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
-            echo "::error::Tag $RELEASE_TAG already exists. Bump the app version before releasing."
-            exit 1
-          fi
-          # Fetch successfully before checking; API/auth failures must stop the release.
-          gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name' > "$RUNNER_TEMP/release-tags"
-          if grep -Fxq "$RELEASE_TAG" "$RUNNER_TEMP/release-tags"; then
-            echo "::error::Release $RELEASE_TAG already exists, including drafts."
+          # API and auth failures, and a missing release, must stop the build too.
+          draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+          if [ "$draft" != true ]; then
+            echo "::error::Release $RELEASE_TAG is already published. Published APKs are never replaced."
             exit 1
           fi
       - name: Setup Java
@@ -128,19 +132,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           apk="dist/grocery-agent-$RELEASE_VERSION.apk"
           # Keep the release hidden until both assets have uploaded successfully.
-          gh release create "$RELEASE_TAG" "$apk" "$apk.sha256" \
-            --target "$GITHUB_SHA" \
-            --title "Grocery Agent $RELEASE_VERSION" \
-            --generate-notes \
-            --prerelease="$PRERELEASE" \
-            --draft
-          gh release edit "$RELEASE_TAG" --draft=false
+          gh release upload "$RELEASE_TAG" "$apk" "$apk.sha256" --clobber
+          gh release edit "$RELEASE_TAG" --prerelease="$PRERELEASE" --draft=false
           release_url=$(gh release view "$RELEASE_TAG" --json url --jq .url)
           printf '### Android release\n\n[%s](%s)\n\nCommit: %s\n' \
-            "$RELEASE_TAG" "$release_url" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            "$RELEASE_TAG" "$release_url" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

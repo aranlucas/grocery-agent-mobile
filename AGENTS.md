@@ -4,6 +4,8 @@ Setup and commands are in [README.md](README.md). Run `pnpm check` and `pnpm tes
 
 Before you hand work back, run `pnpm validate`: lint, formatting, types, Vitest, Expo dependency versions, the sample-data screens in headless Chromium (`pnpm test:web`) and the Android and iOS JavaScript bundles. It needs no device, account or secrets, and takes about a minute and a half. If Chromium is missing, run `pnpm exec e2e-web install chromium` once. It does not compile native code, sign in or call the real gateway; the Android saved-list journey in [README.md](README.md#native-saved-list-journey) covers one native flow and needs an emulator.
 
+PR titles must be Conventional Commits (`feat:`, `fix:`, `docs:` …): the title becomes the squash commit, and Release Please uses it to pick the next version. Never edit the version in `app.json` or `package.json` by hand; see [RELEASING.md](RELEASING.md).
+
 ## UI
 
 - Style with Uniwind and the Tailwind v4 semantic tokens in `src/global.css`; no NativeWind and no `StyleSheet.create`. Tokens are physical pixels because Metro's 14px rem conversion shrinks text and touch targets.
