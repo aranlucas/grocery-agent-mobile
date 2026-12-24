@@ -108,7 +108,22 @@ function decodedValue(value: unknown): unknown {
   }
 }
 
-function messageToolCalls(message: Record<string, unknown>): ToolCall[] {
+// The SDK replaces a message to change it and keeps the same object otherwise, so each one's JSON
+// needs decoding only once however many times a streaming reply updates the conversation.
+function oncePerMessage<T>(decode: (message: Record<string, unknown>) => T) {
+  const decoded = new WeakMap<object, { value: T }>();
+  return (message: Record<string, unknown>): T => {
+    const known = decoded.get(message);
+    if (known) return known.value;
+    const value = decode(message);
+    decoded.set(message, { value });
+    return value;
+  };
+}
+
+const messageResult = oncePerMessage((message) => decodedValue(textFromContent(message.content)));
+
+const messageToolCalls = oncePerMessage((message): ToolCall[] => {
   if (!Array.isArray(message.toolCalls)) return [];
   return message.toolCalls.flatMap((value, index) => {
     const call = recordValue(value);
@@ -125,7 +140,7 @@ function messageToolCalls(message: Record<string, unknown>): ToolCall[] {
       },
     ];
   });
-}
+});
 
 function toolFailed(result: unknown): boolean {
   const record = recordValue(result);
@@ -137,7 +152,7 @@ export function toDisplayMessages(messages: readonly unknown[]): DisplayMessage[
   const toolResults = new Map<string, unknown>();
   for (const message of records) {
     if (message.role === "tool" && typeof message.toolCallId === "string") {
-      toolResults.set(message.toolCallId, decodedValue(textFromContent(message.content)));
+      toolResults.set(message.toolCallId, messageResult(message));
     }
   }
 
@@ -187,6 +202,20 @@ function displayMessageRevision(message: DisplayMessage): string {
   return revision;
 }
 
+function sameDisplayMessage(prior: DisplayMessage, next: DisplayMessage): boolean {
+  if (
+    prior.role === "tool" &&
+    next.role === "tool" &&
+    prior.name === next.name &&
+    prior.status === next.status &&
+    prior.parameters === next.parameters &&
+    prior.result === next.result
+  ) {
+    return true;
+  }
+  return displayMessageRevision(prior) === displayMessageRevision(next);
+}
+
 export function stabilizeDisplayMessages(
   previous: readonly DisplayMessage[],
   next: readonly DisplayMessage[],
@@ -196,9 +225,7 @@ export function stabilizeDisplayMessages(
   );
   const stable = next.map((message) => {
     const prior = previousByIdentity.get(`${message.role}:${message.id}`);
-    return prior && displayMessageRevision(prior) === displayMessageRevision(message)
-      ? prior
-      : message;
+    return prior && sameDisplayMessage(prior, message) ? prior : message;
   });
 
   return stable.length === previous.length &&

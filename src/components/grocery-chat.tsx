@@ -289,7 +289,11 @@ const MessageItem = memo(function MessageItem({
         />
       ) : (
         <View className="w-full py-3">
-          <MarkdownText className="min-w-0 self-start" content={message.content} />
+          <MarkdownText
+            className="min-w-0 self-start"
+            content={message.content}
+            streaming={isStreaming}
+          />
         </View>
       )}
     </View>
