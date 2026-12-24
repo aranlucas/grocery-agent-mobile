@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import { Check } from "lucide-react-native";
 import { parseMarkdown } from "react-native-markdown-stream";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { createStreamingMarkdown } from "@/lib/streaming-markdown";
 import { cn } from "@/lib/utils";
 
 // `react-native-markdown-stream`'s own renderer draws every node with RN's raw `Text`, styled
@@ -31,6 +32,7 @@ type MarkdownNode = {
   url?: string;
   align?: ("left" | "right" | "center" | null)[];
   children?: MarkdownNode[];
+  position?: { start: { offset?: number } };
 };
 
 type RenderContext = {
@@ -40,22 +42,52 @@ type RenderContext = {
 
 const bodyTextClassName = "text-base leading-6 text-foreground";
 
-export function MarkdownText({ className, content }: { className?: string; content: string }) {
-  const ast = useMemo(
-    () => parseMarkdown(content) as unknown as { children: MarkdownNode[] },
-    [content],
+function parseBlocks(content: string) {
+  return (parseMarkdown(content) as unknown as { children: MarkdownNode[] }).children;
+}
+
+export function MarkdownText({
+  className,
+  content,
+  streaming = false,
+}: {
+  className?: string;
+  content: string;
+  /** More text is still being added to the end of `content`. */
+  streaming?: boolean;
+}) {
+  const [parseStreaming] = useState(() => createStreamingMarkdown(parseBlocks));
+  const blocks = useMemo(
+    () => (streaming ? parseStreaming(content) : parseBlocks(content)),
+    [content, parseStreaming, streaming],
   );
 
   return (
     <View className={className}>
-      {ast.children.map((node, index) =>
-        renderBlock(node, `block-${index}`, {
-          isLast: index === ast.children.length - 1,
-        }),
-      )}
+      {blocks.map((node, index) => (
+        <MarkdownBlock
+          key={`block-${index}`}
+          id={`block-${index}`}
+          isLast={index === blocks.length - 1}
+          node={node}
+        />
+      ))}
     </View>
   );
 }
+
+// While a message streams, finished blocks keep the same node, so only the open end renders again.
+const MarkdownBlock = memo(function MarkdownBlock({
+  id,
+  isLast,
+  node,
+}: {
+  id: string;
+  isLast: boolean;
+  node: MarkdownNode;
+}) {
+  return renderBlock(node, id, { isLast });
+});
 
 function renderBlock(node: MarkdownNode, key: string, context?: RenderContext): ReactNode {
   switch (node.type) {
