@@ -1,4 +1,6 @@
-import { listMutationOptions, type ListMutation } from "@/lib/list-mutations";
+import { listMutationOptions, type ListEdit } from "@/lib/list-mutations";
+import { HouseholdsUnavailable } from "@/components/feature-unavailable";
+import { features } from "@/lib/features";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { ListPlus, Plus } from "lucide-react-native";
@@ -27,14 +29,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useHouseholdApi } from "@/hooks/use-household-api";
-import { type GroceryList } from "@/lib/household-api";
+import { type GroceryList } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 import { firstParam } from "@/lib/utils";
 
 type CreateListForm = { title: string };
 type AddItemForm = { name: string };
 
-export default function SharedListScreen() {
+export default features.households ? SharedListScreen : HouseholdsUnavailable;
+
+function SharedListScreen() {
   const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
   const params = useLocalSearchParams<{
@@ -142,14 +146,11 @@ function useSharedLists(householdId: string) {
   const [selectedListId, setSelectedListId] = useState("");
   const listsQuery = useQuery({
     queryKey: listsKey,
-    queryFn: () => api.listLists(householdId),
+    queryFn: () => api.listHouseholdLists(householdId),
     enabled: isFocused && Boolean(householdId),
   });
   const lists = listsQuery.data ?? [];
-  const selectedList =
-    lists.find((list) => list.id === selectedListId) ??
-    lists.find((list) => list.status === "active") ??
-    lists[0];
+  const selectedList = lists.find((list) => list.id === selectedListId) ?? lists[0];
   const activeListId = selectedList?.id ?? "";
   const listKey = groceryQueryKeys.list(userId, activeListId);
   const activeListQuery = useQuery({
@@ -188,7 +189,7 @@ function SharedListItems({
 }: {
   activeList: GroceryList;
   busy: boolean;
-  mutate: (mutation: ListMutation & { listId: string }) => void;
+  mutate: (edit: ListEdit) => void;
 }) {
   return (
     <Card className="overflow-hidden p-0">
@@ -210,6 +211,7 @@ function SharedListItems({
                 mutate({
                   type: "delete",
                   listId: activeList.id,
+                  version: activeList.version,
                   itemId: item.id,
                 })
               }
@@ -217,6 +219,7 @@ function SharedListItems({
                 mutate({
                   type: "toggle",
                   listId: activeList.id,
+                  version: activeList.version,
                   itemId: item.id,
                   checked,
                 })
@@ -295,6 +298,7 @@ function useSharedListForms(
       await mutateItem.mutateAsync({
         type: "add",
         listId: activeList.id,
+        version: activeList.version,
         name,
       });
     } catch {

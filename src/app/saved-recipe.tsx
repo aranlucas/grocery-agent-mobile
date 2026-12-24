@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RecipesUnavailable } from "@/components/feature-unavailable";
+import { features } from "@/lib/features";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Save, Trash2, BookOpen, Pencil } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
@@ -16,7 +18,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useHouseholdApi } from "@/hooks/use-household-api";
-import { type Recipe, type RecipeContent } from "@/lib/household-api";
+import { type Recipe, type RecipeContent } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 import { firstParam } from "@/lib/utils";
 
@@ -54,7 +56,9 @@ function recipeFormValues(recipe?: Recipe): RecipeFormValues {
   };
 }
 
-export default function SavedRecipeScreen() {
+export default features.recipes ? SavedRecipeScreen : RecipesUnavailable;
+
+function SavedRecipeScreen() {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const recipeId = firstParam(useLocalSearchParams<{ recipeId?: string | string[] }>().recipeId);

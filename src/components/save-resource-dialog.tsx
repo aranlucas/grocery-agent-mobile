@@ -15,8 +15,9 @@ import { Alert } from "@/components/ui/alert";
 import { Chip } from "@/components/ui/chip";
 import { FormInput } from "@/components/ui/form";
 import { Text } from "@/components/ui/text";
+import { useKrogerConnection } from "@/hooks/use-kroger-connection";
 import { useSubmitForm } from "@/hooks/use-submit-form";
-import type { Household } from "@/lib/household-api";
+import type { Household } from "@/lib/grocery-api";
 
 export function SaveResourceDialog({
   defaultTitle,
@@ -45,6 +46,7 @@ export function SaveResourceDialog({
     title: string;
     householdId?: string;
   }>({ defaultValues: { title: defaultTitle, householdId: undefined } });
+  const { connected, connect, connecting, error: connectError } = useKrogerConnection();
   const householdId = useWatch({ control, name: "householdId" });
 
   useEffect(() => {
@@ -61,12 +63,16 @@ export function SaveResourceDialog({
     }
   });
   return (
-    <AlertDialog busy={isSubmitting} onOpenChange={onOpenChange} open={open}>
+    <AlertDialog busy={isSubmitting || connecting} onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Save {resource}</AlertDialogTitle>
           <AlertDialogDescription>
-            Keep it personal or make it available to everyone in one of your households.
+            {!connected
+              ? "Connect Kroger to keep your saved lists. You only need to do this once."
+              : households.length
+                ? "Keep it personal or make it available to everyone in one of your households."
+                : "Find it later in Saved lists."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <View className="gap-3">
@@ -82,51 +88,63 @@ export function SaveResourceDialog({
               validate: (value) => value.trim().length > 0 || "Add a title.",
             }}
           />
-          <View className="gap-2">
-            <Text className="font-semibold" variant="small">
-              Save to
-            </Text>
-            <View
-              accessibilityLabel="Save to"
-              accessibilityRole="radiogroup"
-              className="flex-row flex-wrap gap-2"
-            >
-              <Chip
-                disabled={isSubmitting}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: !householdId }}
-                onPress={() => setValue("householdId", undefined)}
-                selected={!householdId}
+          {households.length ? (
+            <View className="gap-2">
+              <Text className="font-semibold" variant="small">
+                Save to
+              </Text>
+              <View
+                accessibilityLabel="Save to"
+                accessibilityRole="radiogroup"
+                className="flex-row flex-wrap gap-2"
               >
-                Personal
-              </Chip>
-              {households.map((household) => (
                 <Chip
-                  key={household.id}
                   disabled={isSubmitting}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: householdId === household.id }}
-                  onPress={() => setValue("householdId", household.id)}
-                  selected={householdId === household.id}
+                  accessibilityState={{ checked: !householdId }}
+                  onPress={() => setValue("householdId", undefined)}
+                  selected={!householdId}
                 >
-                  {household.name}
+                  Personal
                 </Chip>
-              ))}
+                {households.map((household) => (
+                  <Chip
+                    key={household.id}
+                    disabled={isSubmitting}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: householdId === household.id }}
+                    onPress={() => setValue("householdId", household.id)}
+                    selected={householdId === household.id}
+                  >
+                    {household.name}
+                  </Chip>
+                ))}
+              </View>
             </View>
-          </View>
-          {error ? <Alert title={error} variant="destructive" /> : null}
+          ) : null}
+          {connected && error ? <Alert title={error} variant="destructive" /> : null}
+          {!connected && connectError ? <Alert title={connectError} variant="destructive" /> : null}
         </View>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting} onPress={() => onOpenChange(false)}>
+          <AlertDialogCancel
+            disabled={isSubmitting || connecting}
+            onPress={() => onOpenChange(false)}
+          >
             Cancel
           </AlertDialogCancel>
-          <AlertDialogAction
-            testID="save-resource-submit"
-            loading={isSubmitting}
-            onPress={() => void submit()}
-          >
-            {isSubmitting ? "Saving…" : "Save"}
-          </AlertDialogAction>
+          {connected ? (
+            <AlertDialogAction
+              testID="save-resource-submit"
+              loading={isSubmitting}
+              onPress={() => void submit()}
+            >
+              {isSubmitting ? "Saving…" : "Save"}
+            </AlertDialogAction>
+          ) : (
+            <AlertDialogAction loading={connecting} onPress={() => void connect()}>
+              Connect Kroger
+            </AlertDialogAction>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

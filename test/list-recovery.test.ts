@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as SecureStore from "expo-secure-store";
-import type { HouseholdApi } from "../src/lib/household-api";
+import type { GroceryApi } from "../src/lib/grocery-api";
 import { listMutationOptions } from "../src/lib/list-mutations";
 import { listRecovery } from "../src/lib/list-recovery";
 import { groceryQueryKeys } from "../src/lib/query-keys";
@@ -21,11 +21,11 @@ beforeEach(() => {
 
 test("a paused add survives a restart for only the original user and list, without replay", async () => {
   const original = new QueryClient();
-  const addItems = vi.fn(async () => [{ id: "oats", name: "Oats" }]);
+  const addItems = vi.fn(async () => ({ items: [{ id: "oats", name: "Oats" }] }));
   const recovery = listRecovery(original, "user", "weekly");
   const mutation = original.getMutationCache().build(original, {
     ...listMutationOptions({
-      api: { addItems } as unknown as HouseholdApi,
+      api: { addItems } as unknown as GroceryApi,
       queryClient: original,
       userId: "user",
       householdId: null,
@@ -35,7 +35,7 @@ test("a paused add survives a restart for only the original user and list, witho
   });
   onlineManager.setOnline(false);
   try {
-    void mutation.execute({ type: "add", listId: "weekly", name: "Oats" });
+    void mutation.execute({ type: "add", listId: "weekly", version: 1, name: "Oats" });
     await vi.waitFor(() => expect(storage.size).toBe(1));
     expect(mutation.state.isPaused).toBe(true);
     original.clear();

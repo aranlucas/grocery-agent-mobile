@@ -26,7 +26,11 @@ function configure({ config }) {
           ? [plugin, { android: { usesCleartextTraffic: true } }]
           : plugin,
       ),
-      extra: { ...baseExtra, copilotKitRuntimeUrl: "http://localhost:8855" },
+      extra: {
+        ...baseExtra,
+        copilotKitRuntimeUrl: "http://localhost:8855",
+        shoppingMcpUrl: "http://localhost:8855/mcp",
+      },
     };
   }
   const authClientId = envOrFallback("EXPO_PUBLIC_AUTH_CLIENT_ID", baseExtra.authClientId);

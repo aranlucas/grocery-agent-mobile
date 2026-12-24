@@ -9,6 +9,8 @@ export default defineConfig({
     alias: [
       { find: /^@\/shared-auth$/, replacement: adapters },
       { find: /^@copilotkit\/react-native\/headless$/, replacement: adapters },
+      // tsconfigPaths skips importers outside tsconfig, such as the .jsx review fixtures.
+      { find: /^@\//, replacement: fileURLToPath(new URL("./src/", import.meta.url)) },
     ],
   },
   test: {

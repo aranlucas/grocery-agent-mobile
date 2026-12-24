@@ -6,7 +6,6 @@ export default format({
     "CHANGELOG.md",
     "android/**",
     "ios/**",
-    "src/lib/grocery-gateway.d.ts",
     "src/uniwind-types.d.ts",
     "pnpm-lock.yaml",
   ],

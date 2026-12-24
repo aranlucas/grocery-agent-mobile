@@ -10,7 +10,7 @@
       "attributePatterns": ["ClassName$"]
     }
   },
-  "ignorePatterns": ["src/lib/grocery-gateway.d.ts", "src/uniwind-types.d.ts"],
+  "ignorePatterns": ["src/uniwind-types.d.ts"],
   "rules": {
     "tailwindcss/enforce-logical": [
       "error",

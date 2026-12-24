@@ -1,4 +1,6 @@
-import type { Recipe } from "@/lib/household-api";
+import type { Recipe } from "@/lib/grocery-api";
+import { RecipesUnavailable } from "@/components/feature-unavailable";
+import { features } from "@/lib/features";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BookMarked, Plus, Save } from "lucide-react-native";
@@ -27,7 +29,9 @@ import { useSavedResources } from "@/hooks/use-saved-resources";
 import { groceryQueryKeys } from "@/lib/query-keys";
 import { isChatSave, returnAfterChatSave } from "@/lib/chat-save-navigation";
 
-export default function SavedRecipesScreen() {
+export default features.recipes ? SavedRecipesScreen : RecipesUnavailable;
+
+function SavedRecipesScreen() {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<CollectionScope>("all");

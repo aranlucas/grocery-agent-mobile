@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HouseholdsUnavailable } from "@/components/feature-unavailable";
+import { features } from "@/lib/features";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ChevronRight, Home, Users, Share2 } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
@@ -25,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useHouseholdApi } from "@/hooks/use-household-api";
-import { type Household, type HouseholdInvite } from "@/lib/household-api";
+import { type Household, type HouseholdInvite } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 
 type CreateHouseholdForm = { name: string };
@@ -132,7 +134,9 @@ function useHouseholdMembership() {
   };
 }
 
-export default function HouseholdsScreen() {
+export default features.households ? HouseholdsScreen : HouseholdsUnavailable;
+
+function HouseholdsScreen() {
   const [formMode, setFormMode] = useState<"create" | "join">("create");
   const [inviteError, setInviteError] = useState("");
   const membership = useHouseholdMembership();

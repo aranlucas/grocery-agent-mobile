@@ -1,9 +1,9 @@
 import { View } from "react-native";
 import { Text } from "@/components/ui/text";
-import type { GroceryListItem } from "@/lib/household-api";
+import type { GroceryListItem } from "@/lib/grocery-api";
 
 export function ListProgress({ items }: { items: GroceryListItem[] }) {
-  const done = items.filter((item) => item.checked_at).length;
+  const done = items.filter((item) => item.checked).length;
   return (
     <View className="gap-2">
       <Text variant="muted" accessibilityLiveRegion="polite">

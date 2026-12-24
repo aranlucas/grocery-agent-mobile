@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/aranlucas/grocery-agent-mobile/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aranlucas/grocery-agent-mobile/actions/workflows/ci.yml)
 
-**From “what's for dinner?” to a shared list and a Kroger-ready cart.**
+**From “what's for dinner?” to a saved list and a Kroger-ready cart.**
 
-Grocery Agent is an Expo app that turns meal ideas, busy weeks and budgets into a plan your household can shop together. It talks to the grocery agent on the [agents gateway](https://github.com/aranlucas/agents) and signs in with shared auth.
+Grocery Agent is an Expo app that turns meal ideas, busy weeks and budgets into a plan and a list you can shop from. Chat talks to the grocery agent on the [agents gateway](https://github.com/aranlucas/agents). Saved lists and the pantry come from the [grocery MCP server](https://github.com/aranlucas/grocery-shopping-mcp). Sign-in uses shared auth.
 
 ![Illustration of fresh groceries becoming a checked shared shopping list](docs/images/readme-cover.png)
 
@@ -16,9 +16,11 @@ Start with a request like _“Plan five practical dinners for two people with a 
 
 1. **Plan in chat.** Ask for meal ideas, recipes or a grocery list and refine it in conversation.
 2. **Review the list.** Check items, quantities and matched products before shopping.
-3. **Shop when ready.** Connecting Kroger is optional. A connected account shows live products and prices and sends confirmed matches to your Kroger cart.
-4. **Track your pantry.** Record what you already have and how much, so plans can skip it.
-5. **Keep what works.** Save lists and recipes, share lists with a household, and reopen a past chat from history.
+3. **Shop when ready.** You can plan without Kroger. A connected account shows live products and prices and sends confirmed matches to your Kroger cart.
+4. **Save lists and track your pantry.** Both need the Kroger connection. Check items off as you shop, and record what you already have. Chat keeps its own pantry and does not read this one yet.
+5. **Pick up where you left off.** Reopen a past chat from history.
+
+Saved recipes, households and shared lists are switched off in [features.ts](src/lib/features.ts) until the grocery MCP server has tools for them.
 
 ## Run it
 
@@ -74,6 +76,6 @@ Conventions for code and agents are in [AGENTS.md](AGENTS.md), Android releases 
 
 Native builds require an operator-created public client at https://auth.aranlucas.workers.dev/account/operator. Register `grocery-agent://auth/sso-callback` for development, preview and production (one client per environment). A custom Expo scheme changes this callback. Wait for the sidequest-labs/auth operator form update supporting public native clients. Set `token_endpoint_auth_method` to `none` and enable `authorization_code` with S256 PKCE and `refresh_token`. No secret or logout redirect is used. Sign-out clears this app’s session. The browser may still have an Auth session.
 
-Set EXPO_PUBLIC_AUTH_CLIENT_ID in each EAS environment or .env.local. Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL to https://agents-gateway-development.up.railway.app for development and preview or https://agents-gateway.up.railway.app for production. This URL is also the token audience. The gateway must already support GET /session. It verifies the access token and returns the stable subject. Native SecureStore holds only the refresh token. Scopes are agents:access and offline_access. Connecting Kroger separately requests mcp:tools for https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp. Reconnect when the short-lived shopping grant expires.
+Set EXPO_PUBLIC_AUTH_CLIENT_ID in each EAS environment or .env.local. Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL to https://agents-gateway-development.up.railway.app for development and preview or https://agents-gateway.up.railway.app for production. This URL is also the token audience. The gateway must already support GET /session. It verifies the access token and returns the stable subject. Native SecureStore holds only refresh tokens. Scopes are agents:access and offline_access. Connecting Kroger separately requests mcp:tools and offline_access for https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp, so the same client must allow all three scopes. Access tokens last 15 minutes and renew by themselves. A Kroger connection ends after 30 days without use, on sign-out, or when the server refuses it; the screens then ask to connect again.
 
 Public sign-up is closed. For every member, an operator with D1_ACCOUNT_ID, D1_DATABASE_ID and D1_API_TOKEN set for Auth runs `pnpm run create-user member@example.test "Member"` in the auth repo and delivers the generated password securely. Existing members must have their prior IDs mapped on the gateway before cutover. No local database migration is needed. Use a native development build, not Expo Go.

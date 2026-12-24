@@ -46,13 +46,15 @@ export function GroceryCopilotSession({
   runtimeUrl: string;
   children: ReactNode;
 }) {
-  const { getToken, isLoaded, userId, shoppingToken } = useAuth();
+  const { getToken, getShoppingToken, isLoaded, userId, shoppingToken } = useAuth();
   const session = useQuery({
     queryKey: groceryQueryKeys.copilotSession(userId),
     queryFn: async () => {
       if (!userId) throw new Error("Your session has expired. Please sign in again.");
       const token = await getToken();
       if (!token) throw new Error("We could not refresh your session. Please sign in again.");
+      // Renews `shoppingToken` for the next chat request. Chat works without a connected store.
+      void getShoppingToken().catch(() => {});
       return { token, userId };
     },
     enabled: isLoaded,

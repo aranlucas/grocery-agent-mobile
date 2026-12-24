@@ -15,6 +15,9 @@ export default {
       engine: web(),
       app: {
         url: "http://127.0.0.1:0",
+        // Each page request starts another full bundle until the first one finishes, and polling a
+        // page ran Metro out of memory on a busy machine. This path answers without bundling.
+        readyUrl: "http://127.0.0.1:{port}/status",
         command: {
           executable: "node",
           args: ["scripts/ui-review.mjs"],

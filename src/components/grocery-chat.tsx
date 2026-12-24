@@ -31,6 +31,7 @@ import {
 } from "@/hooks/use-grocery-agent";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { chatSaveParams } from "@/lib/chat-save-navigation";
+import { features } from "@/lib/features";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
 import { cartSubtotal, type DisplayMessage } from "@/lib/grocery-state";
 import { GROCERY_SUGGESTIONS } from "@/lib/grocery-suggestions";
@@ -152,7 +153,7 @@ export function GroceryChat() {
               onOpenList={openLatestList}
               onAddToCart={confirmAddToCart}
               onSaveList={openListSave}
-              onSaveRecipe={state.recipe ? openRecipeSave : undefined}
+              onSaveRecipe={features.recipes && state.recipe ? openRecipeSave : undefined}
             />
             {messages.length > 0 && state.shopping_list?.length ? (
               <KrogerConnectionCard connection={connection} />
