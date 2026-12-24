@@ -18,7 +18,7 @@ Requirements: Node.js from [.node-version](.node-version), pnpm from [package.js
 pnpm install
 pnpm dev                    # varlock loads .env.schema; values come from Infisical
 pnpm exec expo-agent-cli dev --android   # or --ios: build and open a development build
-pnpm start                   # dev server only, without varlock (set the variables yourself)
+pnpm start                   # same as pnpm dev
 pnpm web                     # https://grocery-mobile.localhost; first run may ask for sudo
 ```
 
