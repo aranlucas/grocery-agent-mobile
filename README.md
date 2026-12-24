@@ -16,11 +16,13 @@ Requirements: Node.js from [.node-version](.node-version), pnpm from [package.js
 
 ```sh
 pnpm install
-cp .env.example .env.local   # then set EXPO_PUBLIC_AUTH_CLIENT_ID
+pnpm dev                    # varlock loads .env.schema; values come from Infisical
 pnpm exec expo-agent-cli dev --android   # or --ios: build and open a development build
-pnpm start                   # dev server only
+pnpm start                   # dev server only, without varlock (set the variables yourself)
 pnpm web                     # https://grocery-mobile.localhost; first run may ask for sudo
 ```
+
+Variables are declared in [.env.schema](.env.schema). `pnpm dev` (`varlock run`) fills them from the `/grocery-agent-mobile` folder of the `dev` environment in our Infisical, using the login in your Keychain (see the homelab Infisical README). Without a login, set `NO_INFISICAL=true` and provide the variables in your environment or an ignored `.env.local`.
 
 `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` overrides the production gateway. Use `https://agents-gateway-development.up.railway.app` for development and preview.
 
