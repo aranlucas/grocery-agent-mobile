@@ -85,7 +85,8 @@ function errorKind(error: unknown): GroceryErrorKind {
 
 /**
  * Calls tools on the grocery MCP server. The server is stateless and speaks only the
- * 2026-07-28 protocol, so one connection lasts as long as the client and holds nothing open.
+ * 2026-07-28 protocol, so a connection holds nothing open. It is reused until the token it was
+ * opened with is replaced (a renewal or a new grant) or a request on it fails.
  */
 export function createMcpClient({
   url,
@@ -93,7 +94,7 @@ export function createMcpClient({
   onRejected,
   fetcher = globalThis.fetch,
 }: McpClientOptions) {
-  let connection: Promise<Client> | undefined;
+  let connection: { token: string; client: Promise<Client> } | undefined;
   let rejected: string | undefined;
 
   async function requireToken() {
@@ -131,17 +132,6 @@ export function createMcpClient({
     return client;
   }
 
-  async function connected() {
-    connection ??= open();
-    const current = connection;
-    try {
-      return await current;
-    } catch (error) {
-      if (connection === current) connection = undefined;
-      throw error;
-    }
-  }
-
   return {
     async callTool<T>(
       name: string,
@@ -152,17 +142,22 @@ export function createMcpClient({
       const fail = (kind: GroceryErrorKind, cause?: unknown) =>
         new GroceryError(kind, messages[kind] ?? defaultMessages[kind], { cause });
       let response: Awaited<ReturnType<Client["callTool"]>>;
+      let used: typeof connection;
 
       try {
         // Without a grant there is nothing to send, not even the first protocol request.
-        await requireToken();
-        const client = await connected();
+        const token = await requireToken();
+        if (connection?.token !== token) connection = { token, client: open() };
+        used = connection;
+        const client = await used.client;
         response = await client.callTool(
           { name, arguments: args },
           { timeout: REQUEST_TIMEOUT_MS },
         );
       } catch (error) {
         const kind = errorKind(error);
+        // A parallel call may already have opened a newer connection. Keep that one.
+        if (kind !== "invalid" && connection === used) connection = undefined;
         const missingGrant = error instanceof GroceryError;
         if (kind === "connect" && !missingGrant) await onRejected();
         throw fail(kind, error);
