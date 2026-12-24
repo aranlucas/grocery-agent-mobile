@@ -1,25 +1,19 @@
 # Grocery mobile instructions
 
-Setup and commands are in [README.md](README.md). Run `pnpm check` and `pnpm test` one at a time.
-
-Before you hand work back, run `pnpm validate`: lint, formatting, types, Vitest, Expo dependency versions, the sample-data screens in headless Chromium (`pnpm test:web`) and the Android and iOS JavaScript bundles. It needs no device, account or secrets, and takes about a minute and a half. If Chromium is missing, run `pnpm exec e2e-web install chromium` once. It does not compile native code, sign in or call the real gateway; the Android saved-list journey in [README.md](README.md#native-saved-list-journey) covers one native flow and needs an emulator.
-
-PR titles must be Conventional Commits (`feat:`, `fix:`, `docs:` …): the title becomes the squash commit (in a one-commit PR, the commit subject does), and Release Please uses it to pick the next version. Never edit the version in `app.json` or `package.json` by hand; see [RELEASING.md](RELEASING.md).
-
-The package skills linked near the end of this file are generated, not committed. In a fresh clone, run `npx @expo/agent-cli skills:sync` first and leave its other edits to this file and `.gitignore` out of your commit.
+- Before you hand work back, run `pnpm validate` (about a minute and a half; no device, account or secrets). Run checks one at a time. If Chromium is missing, run `pnpm exec e2e-web install chromium` once. It does not compile native code, sign in or call the real gateway.
+- PR titles must be Conventional Commits: the title becomes the squash commit (in a one-commit PR, the commit subject does), and Release Please picks the version from it. Never edit the version in `app.json` or `package.json` by hand; see [RELEASING.md](RELEASING.md).
+- The package skills linked below are generated, not committed. In a fresh clone, run `npx @expo/agent-cli skills:sync` first and leave its other edits to this file and `.gitignore` out of your commit.
 
 ## UI
 
-- Style with Uniwind and the Tailwind v4 semantic tokens in `src/global.css`; no NativeWind and no `StyleSheet.create`. Tokens are physical pixels because Metro's 14px rem conversion shrinks text and touch targets.
-- Use the source-owned AniUI / React Native Reusables primitives in `src/components/ui/`. Add registry components one at a time and adapt them; never run `aniui init` over the app.
-- Let Expo Router own native headers and toolbars. Keep CopilotKit, markdown, shared auth and Kroger behavior in domain components.
-- Layout: centered `max-w-3xl` content, `p-4 sm:p-6` gutters, automatic scroll insets, touch targets at least `min-h-14 min-w-14`.
+- Style with Uniwind and the semantic tokens in `src/global.css`; no NativeWind or `StyleSheet.create`. Tokens are physical pixels because Metro's 14px rem conversion shrinks text and touch targets (at least `min-h-14 min-w-14`).
+- Add registry components to `src/components/ui/` one at a time and adapt them; never run `aniui init` over the app.
 - Group with borders and semantic surfaces, not shadows, gradients or glass. Status needs an icon or words, never color alone.
 - Keep loading, empty, no-results and failed states distinct; a background failure must not hide content that already loaded.
 - Pending saves keep the submitted values and lock the inputs; failed saves keep the draft; Back on a dirty edit asks keep or discard.
-- Android predictive Back is off in `app.json` because the native stack skipped the JavaScript dirty-edit guard. Turning it back on needs a rebuilt native client and a dirty-edit Back check.
-- For native UI changes, check on a device or emulator: keyboard, Android Back, accessibility labels, dark mode, reduced motion, narrow and wide layouts. Say in the PR what you actually checked.
-- `pnpm review:ui` runs the real screens against local fixtures in a temporary copy of the app (Metro on port 8082). Switch states with `globalThis.__groceryReview.scenario('content' | 'empty' | 'loading' | 'error' | 'disconnected' | 'chat-error' | 'signed-out')`. `content` is connected to Kroger. `failNext()` fails the next request, `setPlan([...])` changes the chat's grocery list, `loseAccess()` ends the Kroger connection with content on screen, and `editElsewhere('list-1')` makes the open list out of date. Fixture sign-in returns directly to the content scenario. `e2e/ui-review.e2e.ts` checks these scenarios on web; add a case there when you add a screen.
+- Android predictive Back is off in `app.json` because the native stack skipped the JavaScript dirty-edit guard. Turning it on needs a rebuilt native client and a dirty-edit Back check.
+- Check native UI changes on a device or emulator (keyboard, Android Back, accessibility labels, dark mode, reduced motion, narrow and wide) and say in the PR what you checked.
+- `pnpm review:ui` runs the real screens on local fixtures; switch states with `globalThis.__groceryReview`. Add a case to `e2e/ui-review.e2e.ts` when you add a screen.
 
 <!-- BEGIN EXPO AGENT CLI MANAGED BLOCK -->
 <!-- Generated by `npx @expo/agent-cli agents:setup`. Everything inside the markers is overwritten on the next run. -->
@@ -95,13 +89,10 @@ Run `npx @expo/agent-cli skills:sync` after changing dependencies to refresh thi
 Commands end with a `Suggested next:` section — suggested follow-up commands, not required steps. Run one only when it serves your current goal.
 <!-- END EXPO AGENT CLI MANAGED BLOCK -->
 
-## Scripts and code
+## Code and tests
 
 - Before adding a script file, try a flag of an existing tool, its config, a maintained plugin, or a one-line package script. A custom script must say in its first comment why those did not work, and needs a Vitest test.
-- Prefer maintained libraries already in the dependencies: TanStack Query for server state, React Hook Form plus the shared form adapters for submit flows, the MCP client in `src/lib/grocery-api.ts` for saved lists and the pantry. Write custom code for domain logic and glue.
-- Tool inputs and results come from `aranlucas/grocery-shopping-mcp`. When they change, update the schemas in `src/lib/grocery-api.ts` and the local server in `test/helpers/grocery-mcp-server.ts` together. Screens waiting for a tool stay off in `src/lib/features.ts`.
-
-## Tests
-
+- Prefer maintained libraries already in the dependencies.
+- Tool inputs and results come from `aranlucas/grocery-shopping-mcp`. When they change, update `src/lib/grocery-api.ts` and `test/helpers/grocery-mcp-server.ts` together. Screens waiting for a tool stay off in `src/lib/features.ts`.
 - Add a test only for a specific behavior and a credible mistake it would catch; assert contracts, not internal structure, and do not copy implementation logic into assertions or mocks.
 - Never delete or weaken a failing test to make the suite pass.
