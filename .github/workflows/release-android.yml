@@ -109,12 +109,11 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           # Match the existing local production APK build; signing is managed by EAS.
           SENTRY_DISABLE_AUTO_UPLOAD: "true"
-          EAS_LOCAL_BUILD_PLUGIN_PATH: ${{ github.workspace }}/scripts/eas-local-build.sh
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           mkdir -p dist
-          pnpm dlx --allow-build=dtrace-provider eas-cli@28.4.1 build \
+          pnpm dlx --allow-build=dtrace-provider eas-cli@28.5.0 build \
             --platform android \
             --profile production-apk \
             --local \
