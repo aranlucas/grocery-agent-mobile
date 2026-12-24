@@ -362,6 +362,8 @@ globalThis.__groceryReview = {
   failNext: () => {
     failNext = true;
   },
+  // The chat finished a run that rewrote the grocery list.
+  setPlan: (shopping_list) => publish({ grocery: { ...view.grocery, shopping_list } }),
   snapshot: () => ({ scenario, lists, pantry }),
   // Edits the list as another device would, so the copy on screen is out of date.
   editElsewhere: (id) => {

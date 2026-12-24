@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import * as SecureStore from "expo-secure-store";
+import { deviceKey, deviceStore } from "@/lib/device-store";
 import type { GroceryList } from "@/lib/grocery-api";
 import type { ListMutation } from "@/lib/list-mutations";
 import { groceryQueryKeys } from "@/lib/query-keys";
@@ -38,14 +38,10 @@ export function listRecovery(
   listId: string,
 ) {
   const queryKey = ["interrupted-list-edit", userId, listId] as const;
-  // Encode each identifier separately using only SecureStore-compatible characters.
-  const encode = (id: string) => Array.from(id, (c) => c.codePointAt(0)!.toString(16)).join("-");
-  const key = `list-edit.v1.${encode(userId ?? "")}.${encode(listId)}`;
-  const web = process.env.EXPO_OS === "web";
+  const key = deviceKey("list-edit", userId ?? "", listId);
 
   async function clear() {
-    if (web) localStorage.removeItem(key);
-    else await SecureStore.deleteItemAsync(key);
+    await deviceStore.remove(key);
     client.setQueryData(queryKey, null);
   }
 
@@ -56,8 +52,7 @@ export function listRecovery(
       networkMode: "always" as const,
       staleTime: Infinity,
       retry: false,
-      queryFn: async () =>
-        readReminder(web ? localStorage.getItem(key) : await SecureStore.getItemAsync(key)),
+      queryFn: async () => readReminder(await deviceStore.get(key)),
     },
     // TanStack runs onMutate even when offline, before the request can leave the device.
     async onMutate(edit: ListMutation) {
@@ -66,8 +61,7 @@ export function listRecovery(
       const reminder = reminderFor(edit, list);
       const raw = JSON.stringify(reminder);
       try {
-        if (web) localStorage.setItem(key, raw);
-        else await SecureStore.setItemAsync(key, raw);
+        await deviceStore.set(key, raw);
       } catch {
         throw new Error("Couldn’t save this edit on your device. Try again.");
       }

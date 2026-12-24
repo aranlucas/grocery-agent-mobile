@@ -17,10 +17,22 @@ Start with a request like _“Plan five practical dinners for two people with a 
 1. **Plan in chat.** Ask for meal ideas, recipes or a grocery list and refine it in conversation.
 2. **Review the list.** Check items, quantities and matched products before shopping.
 3. **Shop when ready.** You can plan without Kroger. A connected account shows live products and prices and sends confirmed matches to your Kroger cart.
-4. **Save lists and track your pantry.** Both need the Kroger connection. Check items off as you shop, and record what you already have. Chat keeps its own pantry and does not read this one yet.
-5. **Pick up where you left off.** Reopen a past chat from history.
+4. **Walk the aisles.** Start shopping opens the plan as large rows grouped by kind of food. Ticks need no signal.
+5. **Save lists and track your pantry.** Both need the Kroger connection. Check items off as you shop, and record what you already have. Chat keeps its own pantry and does not read this one yet.
+6. **Pick up where you left off.** Reopen a past chat from history.
 
 Saved recipes, households and shared lists are switched off in [features.ts](src/lib/features.ts) until the grocery MCP server has tools for them.
+
+## Shopping in the store
+
+<img src="docs/images/store-mode.png" alt="Store mode with items grouped by kind of food and an Undo bar" width="260"> <img src="docs/images/store-mode-finished.png" alt="Store mode after everything is ticked" width="260">
+
+**Start shopping** on your grocery plan copies the list to the phone. Tap anywhere on a row to tick it; ticked items move to a folded **In the cart** section and the last tap can be undone. The screen stays on until everything is ticked.
+
+- Ticks stay on this phone, under the account that made them. They are not shared with a household or sent anywhere.
+- The shop survives closing the app. With no signal, the app offers **Keep shopping** before it can sign in.
+- If the same chat changes the list while you shop, ticks stay on items that still match, and a note names what was added, changed or taken off. A ticked item that left the list stays in the cart, marked as such.
+- Groups such as Produce and Frozen come from a word list in [food-groups.ts](src/lib/food-groups.ts). They are not the store's aisles.
 
 ## Run it
 

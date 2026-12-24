@@ -7,6 +7,7 @@ import { ADD_TO_CART_MESSAGE, AddToCartDialog } from "@/components/add-to-cart-d
 import { KrogerProductImage } from "@/components/kroger-product-image";
 import { KrogerConnectionCard } from "@/components/kroger-connection-card";
 import { SaveResourceDialog } from "@/components/save-resource-dialog";
+import { StartShopping } from "@/components/start-shopping";
 import { useGroceryAgent } from "@/components/grocery-agent-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -98,6 +99,7 @@ export default function GroceryListScreen() {
           matchCount={matchCount}
           subtotal={subtotal}
         />
+        <StartShopping />
         <Card className="overflow-hidden p-0">
           <CardContent className="p-0">
             {rows.map((item, index) => (

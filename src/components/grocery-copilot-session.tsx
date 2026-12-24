@@ -1,9 +1,12 @@
 import { useAuth } from "@/shared-auth";
 import { CopilotKitProvider } from "@copilotkit/react-native/headless";
 import { useQuery } from "@tanstack/react-query";
-import { type ComponentProps, type ReactNode, useMemo } from "react";
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
 import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GroceryAgentProvider } from "@/components/grocery-agent-provider";
+import { useShoppingTrip } from "@/components/shopping-trip-provider";
+import { StoreMode } from "@/components/store-mode";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -75,7 +78,24 @@ export function GroceryCopilotSession({
     };
   }, [session.data, shoppingToken]);
 
-  if (!isLoaded || session.isPending) {
+  // The rest of the app needs a session. A shop saved on this device does not, and it stays
+  // open when the session arrives so nobody loses their place in the store.
+  const { trip } = useShoppingTrip();
+  const insets = useSafeAreaInsets();
+  const [shopping, setShopping] = useState(false);
+  if (shopping && trip)
+    return (
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+        <StoreMode awake onLeave={() => setShopping(false)} leaveLabel="Leave shopping" />
+      </View>
+    );
+  const keepShopping = trip ? (
+    <Button size="lg" onPress={() => setShopping(true)}>
+      Keep shopping
+    </Button>
+  ) : null;
+
+  if (!isLoaded || (session.isPending && session.fetchStatus !== "paused")) {
     return (
       <View
         accessibilityLabel="Loading Grocery Agent"
@@ -84,14 +104,23 @@ export function GroceryCopilotSession({
       >
         <Spinner size="lg" />
         <Text variant="muted">Loading Grocery Agent…</Text>
+        {keepShopping}
       </View>
     );
   }
 
-  if (session.isError && !session.data) {
+  if (!session.data) {
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-background p-7">
-        <Alert title={readableError(session.error)} variant="destructive" />
+        <Alert
+          title={
+            session.isError
+              ? readableError(session.error)
+              : "You’re offline. Reconnect to open Grocery Agent."
+          }
+          variant="destructive"
+        />
+        {keepShopping}
         <Button size="lg" variant="secondary" onPress={() => void session.refetch()}>
           Try again
         </Button>

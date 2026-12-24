@@ -178,7 +178,11 @@ it("clears stored credentials on invalid_grant", async () => {
 function shoppingDevice() {
   const stored = new Map<string, string>();
   const requests: { resource: string; refresh: string | null }[] = [];
-  const device = { sub: "owner", shopping: (): Response | Promise<Response> => grantFor("shop") };
+  const device = {
+    sub: "owner",
+    offline: false,
+    shopping: (): Response | Promise<Response> => grantFor("shop"),
+  };
   let issued = 0;
   const grantFor = (kind: string) =>
     Response.json({
@@ -187,6 +191,7 @@ function shoppingDevice() {
       expires_in: 900,
     });
   const transport = vi.fn(async (input: unknown, init?: RequestInit) => {
+    if (device.offline) throw new Error("offline");
     if (String(input).endsWith("/session")) return Response.json({ sub: device.sub });
     const params = new URLSearchParams(init?.body as string);
     const resource = params.get("resource") ?? "";
@@ -194,7 +199,8 @@ function shoppingDevice() {
     return resource === shoppingResource ? device.shopping() : grantFor("main");
   });
   const scopes: string[][] = [];
-  function launch() {
+  function launch(offline = false) {
+    device.offline = offline;
     const updateShopping = vi.fn();
     const client = createSession(
       {
@@ -316,4 +322,85 @@ it("drops a shopping refresh that finishes after sign-out", async () => {
   expect(await pending).toBeNull();
   expect(updateShopping).toHaveBeenLastCalledWith({ connected: false });
   expect([...stored.values()].join("")).toBe("");
+});
+
+it("still counts as connected when the app opens without signal", async () => {
+  const { device, launch } = shoppingDevice();
+  const first = launch();
+  await first.client.signIn();
+  await first.client.connect();
+  const { client, updateShopping } = launch(true);
+  await expect(client.getToken()).rejects.toThrow();
+  expect(await client.reopen()).toBe(true);
+  expect(updateShopping).toHaveBeenLastCalledWith({ connected: true });
+
+  // Signal returns, and a late restore must not take the new token away from chat.
+  device.offline = false;
+  const token = await client.getShoppingToken("owner");
+  await client.restoreShopping();
+  expect(updateShopping).toHaveBeenLastCalledWith(expect.objectContaining({ token }));
+});
+
+function deviceTokens(entries: Record<string, string> = {}) {
+  const saved = new Map(Object.entries(entries));
+  return {
+    saved,
+    tokenCache: {
+      getToken: async (key: string) => saved.get(key) ?? null,
+      saveToken: async (key: string, value: string) => void saved.set(key, value),
+    },
+  };
+}
+const grant = (name: string) =>
+  Response.json({ access_token: name, refresh_token: `${name}-refresh`, expires_in: 900 });
+
+it("reopens the last account without signal, and only a refresh for that account gets a token", async () => {
+  const { tokenCache } = deviceTokens();
+  const signedIn = vi
+    .fn()
+    .mockResolvedValueOnce(grant("first"))
+    .mockResolvedValueOnce(Response.json({ sub: "owner" }));
+  await createSession({ ...options, tokenCache }, vi.fn(), "fixture", start, signedIn).signIn();
+
+  const transport = vi.fn().mockRejectedValueOnce(new Error("offline"));
+  const update = vi.fn();
+  const restarted = createSession({ ...options, tokenCache }, update, "fixture", start, transport);
+  await expect(restarted.getToken()).rejects.toThrow();
+  expect(await restarted.reopen()).toBe(true);
+  expect(update).toHaveBeenLastCalledWith({ userId: "owner", token: "", expires: 0 });
+
+  transport
+    .mockResolvedValueOnce(grant("other"))
+    .mockResolvedValueOnce(Response.json({ sub: "somebody-else" }));
+  await expect(restarted.getToken("owner")).rejects.toThrow();
+  transport
+    .mockResolvedValueOnce(grant("second"))
+    .mockResolvedValueOnce(Response.json({ sub: "owner" }));
+  expect(await restarted.getToken("owner")).toBe("second");
+});
+
+it("does not reopen an account that signed out or that the gateway refused", async () => {
+  const { tokenCache, saved } = deviceTokens();
+  const transport = vi
+    .fn()
+    .mockResolvedValueOnce(grant("first"))
+    .mockResolvedValueOnce(Response.json({ sub: "owner" }));
+  const client = createSession({ ...options, tokenCache }, vi.fn(), "fixture", start, transport);
+  await client.signIn();
+
+  const refused = vi
+    .fn()
+    .mockResolvedValueOnce(grant("next"))
+    .mockResolvedValueOnce(Response.json({}, { status: 403 }));
+  const update = vi.fn();
+  const restarted = createSession({ ...options, tokenCache }, update, "fixture", start, refused);
+  await expect(restarted.getToken()).rejects.toThrow();
+  expect(await restarted.reopen()).toBe(false);
+
+  await client.signOut();
+  expect([...saved.values()]).toEqual(["", "", ""]);
+  const signedOut = createSession({ ...options, tokenCache }, update, "fixture", start, vi.fn());
+  expect(await signedOut.getToken()).toBeNull();
+  expect(await signedOut.reopen()).toBe(false);
+  expect(update).not.toHaveBeenCalled();
 });

@@ -42,7 +42,11 @@ export function createSession(
 ) {
   const auth = createAuthClient({
     baseURL: issuer,
-    fetchOptions: { redirect: "error", retry: 0, customFetchImpl: transport },
+    fetchOptions: {
+      redirect: "error",
+      retry: 0,
+      customFetchImpl: (...request) => send(...request),
+    },
     plugins: [oauthProviderClient()],
   });
 
@@ -52,6 +56,7 @@ export function createSession(
     throw new Error("Configure the shared auth client ID and HTTPS gateway.");
   const redirectUri = callback(scheme);
   const key = "sidequest." + encodeURIComponent(clientId + "." + resource).replaceAll("%", "_");
+  const accountKey = key + ".account";
   let current: Session | null = null;
   let refreshToken = "";
   let pending: Promise<string | null> | undefined;
@@ -61,6 +66,18 @@ export function createSession(
   let pendingShopping: { owner: string; token: Promise<string | null> } | undefined;
   // Sign-out, reconnecting and a refused grant each make an older refresh result stale.
   let shoppingGeneration = 0;
+  let unreachable = false;
+
+  const send: typeof fetch = async (...request) => {
+    try {
+      const response = await transport(...request);
+      unreachable = false;
+      return response;
+    } catch (error) {
+      unreachable = true;
+      throw error;
+    }
+  };
 
   async function exchange(target: string, params: Record<string, string>) {
     const { data, error } = await auth.$fetch<Grant>("/oauth2/token", {
@@ -114,7 +131,7 @@ export function createSession(
     const headers = new Headers({ Authorization: "Bearer " + token });
 
     if (storeToken) headers.set("X-Kroger-Access-Token", storeToken);
-    const response = await transport(resource + "/session", { redirect: "error", headers });
+    const response = await send(resource + "/session", { redirect: "error", headers });
 
     return verifiedSubject(response.ok, await response.json(), expected);
   }
@@ -131,14 +148,44 @@ export function createSession(
 
     if (version !== generation) return null;
     if (!rotating) {
+      // Name the new account before its credential, so neither can point at someone else's shop.
+      await tokenCache?.saveToken(accountKey, userId);
+      if (version !== generation) return null;
       refreshToken = grant.refresh_token ?? "";
       await tokenCache?.saveToken(key, refreshToken);
       if (version !== generation) return null;
     }
     current = { userId, token: grant.access_token, expires: Date.now() + grant.expires_in * 1000 };
     update(current);
+    if (rotating) {
+      try {
+        // Sessions from before this key existed learn it here.
+        await tokenCache?.saveToken(accountKey, userId);
+      } catch {
+        // Only a start without signal needs it. The credential itself is already saved.
+      }
+    }
 
-    return current.token;
+    return version === generation ? grant.access_token : null;
+  }
+
+  /**
+   * Name the account that last signed in here when it cannot be reached at launch, so its
+   * on-device shop can open. There is no token: requests still need a verified refresh, and
+   * that refresh must be for this same account.
+   */
+  async function reopen() {
+    const version = generation;
+    if (current || !refreshToken || !(unreachable || pending)) return false;
+    const userId = await tokenCache?.getToken(accountKey);
+
+    if (!userId || version !== generation || current) return Boolean(current);
+    current = { userId, token: "", expires: 0 };
+    update(current);
+    // A storage failure only means the shopper is asked to connect again.
+    await restoreShopping().catch(() => {});
+
+    return true;
   }
 
   async function signOut() {
@@ -147,6 +194,7 @@ export function createSession(
     current = null;
     update(null);
     await Promise.all([tokenCache?.saveToken(key, ""), disconnectShopping()]);
+    await tokenCache?.saveToken(accountKey, "");
   }
 
   async function refresh() {
@@ -273,7 +321,16 @@ export function createSession(
   async function restoreShopping() {
     const owner = current?.userId;
 
-    if (owner) updateShopping({ connected: Boolean(await loadShopping(owner)) });
+    if (!owner) return;
+    const saved = await loadShopping(owner);
+
+    // Keep a token that arrived while this was reading.
+    if (current?.userId === owner)
+      updateShopping(
+        saved?.token
+          ? { connected: true, token: saved.token, expires: saved.expires }
+          : { connected: Boolean(saved) },
+      );
   }
 
   /**
@@ -314,6 +371,7 @@ export function createSession(
 
   return {
     getToken,
+    reopen,
     signIn,
     signOut,
     connect,

@@ -9,10 +9,12 @@ import {
   MessageSquareText,
   Refrigerator,
   ShoppingBasket,
+  ShoppingCart,
   Users,
 } from "lucide-react-native";
 import { View } from "react-native";
 import { HeaderActionButton } from "@/components/header-action-button";
+import { useShoppingTrip } from "@/components/shopping-trip-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -22,10 +24,13 @@ import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { useGroceryState } from "@/hooks/use-grocery-agent";
 import { features } from "@/lib/features";
+import { tripProgress } from "@/lib/shopping-trip";
 
 export default function GroceryHomeScreen() {
   const router = useRouter();
   const state = useGroceryState();
+  const { trip } = useShoppingTrip();
+  const left = trip ? tripProgress(trip).toGet.length : 0;
   const itemCount = Math.max(state.shopping_list?.length ?? 0, state.cart?.length ?? 0);
   return (
     <>
@@ -34,6 +39,17 @@ export default function GroceryHomeScreen() {
           <Text variant="muted">Welcome to Grocery Agent</Text>
           <Text variant="h2">Good meals start here.</Text>
         </View>
+        {trip ? (
+          <Card className="overflow-hidden p-0">
+            <NavigationRow
+              testID="home-continue-shopping"
+              icon={ShoppingCart}
+              title="Continue shopping"
+              description={`${trip.title} · ${left ? `${left} left` : "everything is in the cart"}`}
+              onPress={() => router.push("/shop")}
+            />
+          </Card>
+        ) : null}
         <Card className="gap-4 border-primary/20 bg-primary-surface p-5">
           <View className="flex-row items-center gap-3">
             <Icon as={MessageSquareText} className="size-6 text-primary" />
