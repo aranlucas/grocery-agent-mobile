@@ -15,6 +15,9 @@ type AuthState = ReturnType<typeof createSession> & {
   connectShopping: () => Promise<void>;
 };
 
+// A weak signal can leave the first request hanging instead of failing.
+const SLOW_LAUNCH_MS = 8000;
+
 const Context = createContext<AuthState | null>(null);
 
 export function useAuth() {
@@ -47,16 +50,25 @@ export function AuthProvider({ children, ...options }: Options & { children: Rea
 
   useEffect(() => {
     let active = true;
+    // With no signal, open as the account that last signed in here. Nothing is sent without a
+    // verified refresh, but a shop saved on this device stays usable.
+    const reopen = async () => {
+      const reopened = await client.reopen().catch(() => false);
+      if (active && reopened) setLoaded(true);
+      return reopened;
+    };
+    const slowLaunch = setTimeout(() => void reopen(), SLOW_LAUNCH_MS);
     void client.getToken().then(
       () => {
         if (active) setLoaded(true);
       },
-      () => {
-        if (active) setFailedAttempt(retry);
+      async () => {
+        if (!(await reopen()) && active) setFailedAttempt(retry);
       },
     );
     return () => {
       active = false;
+      clearTimeout(slowLaunch);
     };
   }, [client, retry]);
   useEffect(() => {

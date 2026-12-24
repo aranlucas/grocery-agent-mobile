@@ -433,5 +433,7 @@ globalThis.__groceryReview = {
   failNext: () => {
     failNext = true;
   },
+  // The chat finished a run that rewrote the grocery list.
+  setPlan: (shopping_list) => publish({ grocery: { ...view.grocery, shopping_list } }),
   snapshot: () => ({ scenario, lists, households, recipes, pantry }),
 };

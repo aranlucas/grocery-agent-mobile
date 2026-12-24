@@ -103,3 +103,53 @@ test(
     await expect(screen.getByText("Your pantry is empty")).toBeHidden();
   },
 );
+
+// "error" fails every saved-list request, as in production: shopping must not need them.
+test(
+  "shopping: ticks, undo, a restart, a changed list and the finish work without the list API",
+  { platforms: ["web"] },
+  async ({ app, browser, screen, show }) => {
+    await show("/list", "error");
+    await screen.getByRole("button", "Start shopping").tap();
+    await expect(screen.getByText("3 left to get")).toBeVisible();
+    await expect(screen.getByText("Produce")).toBeVisible();
+    await expect(screen.getByText("Dairy & eggs")).toBeVisible();
+
+    await browser.setNetwork("offline");
+    await expect(screen.getByText(/Changing the list needs a connection/)).toBeVisible();
+    await screen.getByRole("checkbox", /Greek yogurt/).tap();
+    await expect(screen.getByText("Greek yogurt is in the cart")).toBeVisible();
+    await expect(screen.getByRole("checkbox", /Greek yogurt/)).toBeHidden();
+    await screen.getByRole("button", "Undo").tap();
+    await expect(screen.getByText("3 left to get")).toBeVisible();
+    await screen.getByRole("checkbox", /Chickpeas/).tap();
+    await screen.getByRole("checkbox", /Greek yogurt/).tap();
+    await expect(screen.getByText("1 left to get")).toBeVisible();
+    await browser.setNetwork("online");
+
+    await app.open("/");
+    await screen.getByText("Continue shopping").tap();
+    await expect(screen.getByText("1 left to get")).toBeVisible();
+    await browser.evaluate(() => {
+      const review = globalThis as unknown as {
+        __groceryReview: { setPlan(items: string[]): void };
+      };
+      review.__groceryReview.setPlan(["Greek yogurt", "4 Lemons", "Oat milk"]);
+      return null;
+    });
+    await expect(screen.getByText("Your list changed")).toBeVisible();
+    await expect(screen.getByText("Added: Oat milk")).toBeVisible();
+    await expect(screen.getByText("No longer on the list: Chickpeas")).toBeVisible();
+    await expect(screen.getByText("Changed: Lemons is now 4 Lemons")).toBeVisible();
+    await screen.getByRole("button", "Got it").tap();
+    await expect(screen.getByText("Your list changed")).toBeHidden();
+    await screen.getByRole("button", "In the cart (2)").tap();
+    await expect(screen.getByRole("checkbox", /Chickpeas. No longer on the list/)).toBeVisible();
+
+    await screen.getByRole("checkbox", /Lemons/).tap();
+    await screen.getByRole("checkbox", /Oat milk/).tap();
+    await expect(screen.getByText("Everything’s in the cart")).toBeVisible();
+    await screen.getByRole("button", "Finish shopping").tap();
+    await expect(screen.getByText("Continue shopping")).toBeHidden();
+  },
+);

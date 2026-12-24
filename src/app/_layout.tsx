@@ -11,8 +11,10 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useUniwind, withUniwind } from "uniwind";
 import { ConfigurationError } from "@/components/configuration-error";
+import { FollowPlan } from "@/components/follow-plan";
 import { GroceryCopilotSession } from "@/components/grocery-copilot-session";
 import { QueryProvider } from "@/components/query-provider";
+import { ShoppingTripProvider } from "@/components/shopping-trip-provider";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
@@ -40,7 +42,13 @@ function SessionGate({ children }: { children: React.ReactNode }) {
         <Text>Getting your groceries ready…</Text>
       </View>
     );
-  return userId ? <QueryProvider key={userId}>{children}</QueryProvider> : <SignInScreen />;
+  return userId ? (
+    <QueryProvider key={userId}>
+      <ShoppingTripProvider userId={userId}>{children}</ShoppingTripProvider>
+    </QueryProvider>
+  ) : (
+    <SignInScreen />
+  );
 }
 function RootLayout() {
   const configured = configuration();
@@ -78,6 +86,7 @@ function RootLayout() {
             <AuthProvider {...configured} tokenCache={tokenCache}>
               <SessionGate>
                 <GroceryCopilotSession runtimeUrl={configured.runtimeUrl}>
+                  <FollowPlan />
                   <ThemeProvider value={navigationTheme}>
                     <Stack
                       screenOptions={{
@@ -93,6 +102,7 @@ function RootLayout() {
                       <Stack.Screen name="index" options={{ title: "Grocery Agent" }} />
                       <Stack.Screen name="chat" options={{ title: "Plan in chat" }} />
                       <Stack.Screen name="list" options={{ title: "Your grocery plan" }} />
+                      <Stack.Screen name="shop" options={{ title: "Shopping" }} />
                       <Stack.Screen name="pantry" options={{ title: "Pantry" }} />
                       <Stack.Screen name="saved-lists" options={{ title: "Saved lists" }} />
                       <Stack.Screen name="saved-list" options={{ title: "Saved list" }} />
