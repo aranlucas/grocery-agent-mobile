@@ -29,6 +29,7 @@ import { Text } from "@/components/ui/text";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
 
 import { getLegalLinks } from "@/lib/config";
+import { features } from "@/lib/features";
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -68,15 +69,15 @@ export default function AccountScreen() {
               {isLoading && !connecting
                 ? "Checking your connection…"
                 : connected
-                  ? "Connected · Live prices and cart access"
-                  : "Optional · Live prices and cart access"}
+                  ? "Connected · Saved lists, pantry, prices and cart"
+                  : "Not connected"}
             </CardDescription>
           </View>
         </View>
         <Text variant="muted">
           {connected
             ? "You’ll review your cart and check out with Kroger."
-            : "You can plan meals and save lists without connecting a store."}
+            : "Connect to save lists, track your pantry and see live prices. You can plan in chat without it."}
         </Text>
         <Button
           loading={connecting || reconnecting}
@@ -111,18 +112,26 @@ export default function AccountScreen() {
             title="Saved lists"
             onPress={() => router.push("/saved-lists")}
           />
-          <Separator className="ms-17" />
-          <NavigationRow
-            icon={BookMarked}
-            title="Saved recipes"
-            onPress={() => router.push("/saved-recipes")}
-          />
-          <Separator className="ms-17" />
-          <NavigationRow
-            icon={Users}
-            title="Households"
-            onPress={() => router.push("/households")}
-          />
+          {features.recipes ? (
+            <>
+              <Separator className="ms-17" />
+              <NavigationRow
+                icon={BookMarked}
+                title="Saved recipes"
+                onPress={() => router.push("/saved-recipes")}
+              />
+            </>
+          ) : null}
+          {features.households ? (
+            <>
+              <Separator className="ms-17" />
+              <NavigationRow
+                icon={Users}
+                title="Households"
+                onPress={() => router.push("/households")}
+              />
+            </>
+          ) : null}
         </Card>
       </View>
       <View className="gap-3">

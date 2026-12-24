@@ -2,13 +2,13 @@
 // workspace by ui-review.mjs. The production app never imports it.
 import { useEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { GroceryError } from "@/lib/grocery-api";
 const reviewUserId = "ui-review-user";
 const listeners = new Set();
 let client;
 let failNext = false;
 let scenario = "content";
 const now = Date.now();
-const household = { id: "home-1", name: "Maple House", role: "owner", created_at: now };
 const ingredient = (id, name, quantity = "1", unit = "") => ({
   id,
   name,
@@ -40,38 +40,22 @@ const recipe = {
 };
 const list = {
   id: "list-1",
-  household_id: null,
   title: "This week’s groceries",
-  status: "active",
+  version: 1,
   updated_at: now,
   items: [
-    { id: "item-1", name: "Chickpeas", quantity: "2 cans", checked_at: null },
-    { id: "item-2", name: "Greek yogurt", quantity: "1 tub", checked_at: null },
-    { id: "item-3", name: "Lemons", quantity: "3", checked_at: now },
+    { id: "item-1", name: "Chickpeas", quantity: 2, notes: "15 oz", checked: false },
+    { id: "item-2", name: "Greek yogurt", quantity: 1, checked: false },
+    { id: "item-3", name: "Lemons", quantity: 3, checked: true },
     {
       id: "item-4",
       name: "Extra-long grocery item name: organic baby spinach and mixed spring greens",
-      quantity: "1 bag",
-      checked_at: null,
+      quantity: 1,
+      checked: false,
     },
   ],
 };
-let nextPartId = 0;
-function savedRecipeContent(content) {
-  return {
-    ...content,
-    ingredients: content.ingredients.map((item) => ({
-      ...item,
-      id: item.id ?? `ingredient-${++nextPartId}`,
-    })),
-    steps: content.steps.map((step) =>
-      typeof step === "string"
-        ? { instruction: step, id: `step-${++nextPartId}` }
-        : { ...step, id: step.id ?? `step-${++nextPartId}` },
-    ),
-  };
-}
-let households, lists, recipes, pantry;
+let lists, pantry;
 let view;
 const emptyGrocery = {
   shopping_list: [],
@@ -84,12 +68,6 @@ const emptyGrocery = {
 function initialize(next = "content") {
   scenario = next;
   const empty = next === "empty";
-  households = empty
-    ? []
-    : [
-        structuredClone(household),
-        { ...household, id: "home-2", name: "Weekend cabin", role: "member" },
-      ];
   lists = empty
     ? []
     : [
@@ -97,39 +75,25 @@ function initialize(next = "content") {
         {
           ...structuredClone(list),
           id: "list-2",
-          household_id: "home-1",
           title: "Saturday breakfast",
         },
         {
           ...structuredClone(list),
           id: "list-3",
-          household_id: "home-1",
           title: "Dinner with friends",
           items: [],
-        },
-      ];
-  recipes = empty
-    ? []
-    : [
-        structuredClone(recipe),
-        {
-          ...structuredClone(recipe),
-          id: "recipe-2",
-          title: "Roasted tomato pasta",
-          household_id: "home-1",
-          tags: ["Pasta"],
         },
       ];
   pantry = empty
     ? []
     : [
-        { name: "Olive oil", quantity: 1, added_at: now },
-        { name: "Rice", quantity: 2.5, added_at: now },
+        { name: "Olive oil", quantity: 1 },
+        { name: "Rice", quantity: 2.5 },
       ];
   view = {
     revision: (view?.revision ?? 0) + 1,
     signedIn: next !== "signed-out",
-    connected: next === "connected",
+    connected: next !== "disconnected",
     running: false,
     error:
       next === "chat-error" ? "Couldn’t reach Grocery Agent. Your message is ready to retry." : "",
@@ -207,7 +171,23 @@ const getList = (id) => {
   if (!result) throw new Error("This list is no longer available.");
   return result;
 };
+// Like the server: an edit made from an old copy of the list is refused.
+const editList = (id, version) => {
+  const target = getList(id);
+  if (version !== undefined && version < target.version)
+    throw new GroceryError(
+      "stale",
+      "This list changed somewhere else. Check the latest version, then try again.",
+    );
+  target.version += 1;
+  return target;
+};
 const api = {
+  renameList: async (id, title, version) => {
+    await wait();
+    editList(id, version).title = title;
+    return structuredClone(getList(id));
+  },
   listPantry: async () => {
     await wait();
     return structuredClone(pantry);
@@ -216,10 +196,10 @@ const api = {
     await wait();
     const saved = pantry.find((item) => item.name.toLowerCase() === name.toLowerCase());
     if (saved) saved.quantity += quantity;
-    else pantry.push({ name, quantity, added_at: now });
+    else pantry.push({ name, quantity });
     return structuredClone(pantry);
   },
-  setPantryItemQuantity: async (name, quantity) => {
+  setPantryQuantity: async (name, quantity) => {
     await wait();
     pantry.find((item) => item.name === name).quantity = quantity;
     return structuredClone(pantry);
@@ -229,109 +209,55 @@ const api = {
     pantry = pantry.filter((item) => item.name !== name);
     return structuredClone(pantry);
   },
-  listHouseholds: async () => {
+  listHouseholds: async () => [],
+  listLists: async () => {
     await wait();
-    return structuredClone(households);
-  },
-  listLists: async (id) => {
-    await wait();
-    return structuredClone(lists.filter((item) => (item.household_id || undefined) === id));
+    return lists.map(({ items, ...summary }) => ({ ...summary, item_count: items.length }));
   },
   getList: async (id) => {
     await wait();
     return structuredClone(getList(id));
   },
-  listRecipes: async (id) => {
-    await wait();
-    return structuredClone(recipes.filter((item) => (item.household_id || undefined) === id));
-  },
-  getRecipe: async (id) => {
-    await wait();
-    const result = recipes.find((item) => item.id === id);
-    if (!result) throw new Error("Recipe not found.");
-    return structuredClone(result);
-  },
-  updateList: async (id, patch) => {
-    await wait();
-    Object.assign(getList(id), patch);
-    return structuredClone(getList(id));
-  },
   addItems: async (id, items) => {
     await wait();
     const created = items.map((item, index) => ({
-      quantity: "1",
-      checked_at: null,
+      quantity: 1,
+      checked: false,
       ...item,
       id: `${Date.now()}-${index}`,
     }));
-    getList(id).items.push(...created);
-    return structuredClone(created);
+    editList(id).items.push(...created);
+    return structuredClone(getList(id));
   },
-  updateItem: async (id, itemId, patch) => {
+  updateItem: async (id, itemId, patch, version) => {
     await wait();
-    const item = getList(id).items.find((item) => item.id === itemId);
-    item.checked_at = patch.checked ? Date.now() : null;
-    return structuredClone(item);
+    Object.assign(
+      editList(id, version).items.find((item) => item.id === itemId),
+      patch,
+    );
+    return structuredClone(getList(id));
   },
-  deleteItem: async (id, itemId) => {
+  deleteItem: async (id, itemId, version) => {
     await wait();
-    getList(id).items = getList(id).items.filter((item) => item.id !== itemId);
+    editList(id, version).items = getList(id).items.filter((item) => item.id !== itemId);
+    return structuredClone(getList(id));
   },
-  createList: async (title, householdId, items = []) => {
+  createList: async (title, _householdId, items = []) => {
     await wait();
     const created = {
       id: `list-${Date.now()}`,
-      household_id: householdId ?? null,
       title,
-      status: "active",
+      version: 1,
       updated_at: now,
-      items: items.map((item, i) => ({ ...item, id: `new-${i}`, checked_at: null })),
+      items: items.map(({ name }, i) => ({ name, quantity: 1, id: `new-${i}`, checked: false })),
     };
     lists.unshift(created);
     return structuredClone(created);
   },
-  createRecipe: async (content, householdId) => {
-    await wait();
-    const created = {
-      ...savedRecipeContent(content),
-      id: `recipe-${Date.now()}`,
-      household_id: householdId ?? null,
-      updated_at: now,
-    };
-    recipes.unshift(created);
-    return structuredClone(created);
-  },
-  updateRecipe: async (id, content) => {
-    await wait();
-    const saved = recipes.find((item) => item.id === id);
-    Object.assign(saved, savedRecipeContent(content));
-    return structuredClone(saved);
-  },
-  createHousehold: async (name) => {
-    await wait();
-    const created = { ...household, id: `home-${Date.now()}`, name };
-    households.push(created);
-    return created;
-  },
-  joinHousehold: async () => {
-    await wait();
-    const created = {
-      ...household,
-      id: `join-${Date.now()}`,
-      name: "Joined household",
-      role: "member",
-    };
-    households.push(created);
-    return created;
-  },
-  createInvite: async (householdId) => {
-    await wait();
-    return { code: "MAPLE123", household_id: householdId, expires_at: now + 604800000 };
-  },
 };
 export function useHouseholdApi() {
-  useReview();
-  return { api, userId: reviewUserId };
+  const { connected } = useReview();
+  return { api, userId: reviewUserId, connected };
 }
 export function useGroceryState() {
   return useReview().grocery;
@@ -425,6 +351,9 @@ export function useAuth() {
       await wait();
       publish({ connected: true });
     },
+    disconnectShopping: async () => publish({ connected: false }),
+    getShoppingToken: async () => (state.connected ? "fixture" : null),
+    shoppingConnected: state.connected,
     shoppingToken: state.connected ? "fixture" : undefined,
   };
 }
@@ -435,5 +364,11 @@ globalThis.__groceryReview = {
   },
   // The chat finished a run that rewrote the grocery list.
   setPlan: (shopping_list) => publish({ grocery: { ...view.grocery, shopping_list } }),
-  snapshot: () => ({ scenario, lists, households, recipes, pantry }),
+  snapshot: () => ({ scenario, lists, pantry }),
+  // Edits the list as another device would, so the copy on screen is out of date.
+  editElsewhere: (id) => {
+    editList(id).items.push({ id: "elsewhere", name: "Paper towels", quantity: 1, checked: false });
+  },
+  // Ends access while content is on screen, as when the server refuses the grant.
+  loseAccess: () => publish({ connected: false }),
 };

@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { deviceKey, deviceStore } from "@/lib/device-store";
-import type { GroceryList } from "@/lib/household-api";
+import type { GroceryList } from "@/lib/grocery-api";
 import type { ListMutation } from "@/lib/list-mutations";
 import { groceryQueryKeys } from "@/lib/query-keys";
 

@@ -25,7 +25,7 @@ export function KrogerConnectionCard({
           <View className="flex-1 gap-0.5">
             <CardTitle>Shop with Kroger</CardTitle>
             <CardDescription selectable>
-              Connect for store prices and your Kroger cart.
+              Connect for saved lists, store prices and your Kroger cart.
             </CardDescription>
           </View>
         </CardHeader>

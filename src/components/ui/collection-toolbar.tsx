@@ -56,7 +56,8 @@ export function CollectionToolbar({
   search: string;
   onSearch: (value: string) => void;
   scope: CollectionScope;
-  onScope: (value: CollectionScope) => void;
+  /** Leave out when nothing is shared, so there is only one scope. */
+  onScope?: (value: CollectionScope) => void;
   sort: CollectionSort;
   onSort: (value: CollectionSort) => void;
   placeholder: string;
@@ -64,29 +65,31 @@ export function CollectionToolbar({
   return (
     <View className="gap-3">
       <SearchField value={search} onChange={onSearch} placeholder={placeholder} />
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Show saved resources"
-        className="flex-row flex-wrap gap-2"
-      >
-        {(
-          [
-            ["all", "All"],
-            ["personal", "Personal"],
-            ["household", "Household"],
-          ] as const
-        ).map(([value, label]) => (
-          <Chip
-            key={value}
-            selected={scope === value}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: scope === value }}
-            onPress={() => onScope(value)}
-          >
-            {label}
-          </Chip>
-        ))}
-      </View>
+      {onScope ? (
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Show saved resources"
+          className="flex-row flex-wrap gap-2"
+        >
+          {(
+            [
+              ["all", "All"],
+              ["personal", "Personal"],
+              ["household", "Household"],
+            ] as const
+          ).map(([value, label]) => (
+            <Chip
+              key={value}
+              selected={scope === value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: scope === value }}
+              onPress={() => onScope(value)}
+            >
+              {label}
+            </Chip>
+          ))}
+        </View>
+      ) : null}
       <Button
         className="self-start"
         variant="ghost"

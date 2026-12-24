@@ -33,13 +33,17 @@ test("UI review connects locally and keeps the connection after a failed reconne
     });
   }
 
+  const review = (
+    globalThis as typeof globalThis & {
+      __groceryReview: { failNext(): void; scenario(name: string): void };
+    }
+  ).__groceryReview;
+  await act(async () => review.scenario("disconnected"));
   expect(connection.connected).toBe(false);
   await attempt(connection.connect, true);
   expect(connection.connected).toBe(true);
 
-  (
-    globalThis as typeof globalThis & { __groceryReview: { failNext(): void } }
-  ).__groceryReview.failNext();
+  review.failNext();
   await attempt(connection.reconnect, false);
   expect(connection.error).toContain("Could not reach Grocery Agent");
   expect(connection.connected).toBe(true);

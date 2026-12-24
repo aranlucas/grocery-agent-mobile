@@ -1,10 +1,9 @@
 import { expect } from "e2e";
 import { test as base } from "@e2e-dev/web";
 
-type Scenario = "content" | "empty" | "error" | "signed-out";
-const sharedList = "/shared-list?householdId=home-1&householdName=Maple%20House";
+type Scenario = "content" | "disconnected" | "empty" | "error" | "signed-out";
 
-// Real screens in a browser. Only the gateway, chat and sign-in are sample data.
+// Real screens in a browser. Only the grocery server, chat and sign-in are sample data.
 const test = base.extend<{ show: (path: string, scenario: Scenario) => Promise<void> }>({
   show: async ({ app, browser }, use) => {
     await use(async (path, scenario) => {
@@ -22,11 +21,11 @@ const test = base.extend<{ show: (path: string, scenario: Scenario) => Promise<v
 });
 
 test(
-  "content: a household list loads and accepts a new item",
+  "content: a saved list opens and accepts a new item",
   { platforms: ["web"] },
   async ({ screen, show }) => {
-    await show(sharedList, "content");
-    await expect(screen.getByText("Saturday breakfast").first()).toBeVisible();
+    await show("/saved-lists", "content");
+    await screen.getByText("This week’s groceries").tap();
     await expect(screen.getByText("Chickpeas")).toBeVisible();
     await screen.getByRole("textbox", "Add an item").fill("Oat milk");
     await screen.getByRole("textbox", "Add an item").press("Enter");
@@ -39,10 +38,10 @@ test(
   "error: a failed first load offers a retry, not an empty list",
   { platforms: ["web"] },
   async ({ screen, show }) => {
-    await show(sharedList, "error");
-    await expect(screen.getByText("Couldn’t load shared lists")).toBeVisible();
+    await show("/saved-lists", "error");
+    await expect(screen.getByText("Couldn’t load your lists")).toBeVisible();
     await expect(screen.getByRole("button", "Try again")).toBeVisible();
-    await expect(screen.getByText("Start a shared list")).toBeHidden();
+    await expect(screen.getByText("Keep a list for next time")).toBeHidden();
   },
 );
 
@@ -101,6 +100,75 @@ test(
     await show("/pantry", "error");
     await expect(screen.getByText("Couldn’t load your pantry")).toBeVisible();
     await expect(screen.getByText("Your pantry is empty")).toBeHidden();
+  },
+);
+
+test(
+  "disconnected: lists and pantry ask to connect, then load",
+  { platforms: ["web"] },
+  async ({ screen, show }) => {
+    await show("/pantry", "disconnected");
+    await expect(screen.getByText("Connect to see your pantry")).toBeVisible();
+    await expect(screen.getByText("Your pantry is empty")).toBeHidden();
+    await show("/saved-lists", "disconnected");
+    await expect(screen.getByText("Connect to see your saved lists")).toBeVisible();
+    await screen.getByRole("button", "Connect Kroger").tap();
+    await expect(screen.getByText("This week’s groceries")).toBeVisible();
+  },
+);
+
+test(
+  "losing the Kroger connection keeps loaded items on screen",
+  { platforms: ["web"] },
+  async ({ browser, screen, show }) => {
+    await show("/pantry", "content");
+    await expect(screen.getByText("Quantity 2.5")).toBeVisible();
+    await browser.evaluate(() => {
+      const review = globalThis as unknown as { __groceryReview: { loseAccess(): void } };
+      review.__groceryReview.loseAccess();
+      return null;
+    });
+    await expect(screen.getByRole("button", "Connect Kroger")).toBeVisible();
+    await expect(screen.getByText("Quantity 2.5")).toBeVisible();
+  },
+);
+
+test(
+  "recipes and households say they are unavailable and are not linked from home",
+  { platforms: ["web"] },
+  async ({ screen, show }) => {
+    await show("/saved-recipes", "content");
+    await expect(screen.getByText("Saved recipes aren’t available right now")).toBeVisible();
+    await show("/households", "content");
+    await expect(screen.getByText("Households aren’t available right now")).toBeVisible();
+    await screen.getByRole("button", "Go home").tap();
+    await expect(screen.getByText("Good meals start here.")).toBeVisible();
+    await expect(screen.getByRole("button", /recipes|household/i)).toBeHidden();
+  },
+);
+
+test(
+  "a rename made from an old copy keeps the typed title, loads the latest list, then saves",
+  { platforms: ["web"] },
+  async ({ browser, screen, show }) => {
+    await show("/saved-list?listId=list-1", "content");
+    const title = screen.getByRole("textbox").first();
+    await expect(title).toHaveValue("This week’s groceries");
+    await browser.evaluate(() => {
+      const review = globalThis as unknown as {
+        __groceryReview: { editElsewhere(id: string): void };
+      };
+      review.__groceryReview.editElsewhere("list-1");
+      return null;
+    });
+    await title.fill("Weekend supplies");
+    await screen.getByRole("button", "Save title").tap();
+    await expect(screen.getByText(/This list changed somewhere else/)).toBeVisible();
+    await expect(screen.getByText("Paper towels")).toBeVisible();
+    await expect(title).toHaveValue("Weekend supplies");
+    await screen.getByRole("button", "Save title").tap();
+    await expect(screen.getByText("Weekend supplies")).toBeVisible();
+    await expect(screen.getByText("Saturday breakfast")).toBeVisible();
   },
 );
 

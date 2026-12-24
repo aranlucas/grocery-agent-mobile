@@ -1,59 +1,42 @@
-import { createServer } from "node:http";
-import { once } from "node:events";
 import { afterAll, beforeAll, expect } from "e2e";
 import { test } from "@e2e-dev/mobile";
+import { startGroceryMcpServer } from "../test/helpers/grocery-mcp-server";
 
-// Real saved-list screen, RHF, Query and openapi-fetch; only shared auth identity and
-// the remote service are controlled. No external accounts or production writes.
-const list = {
-  id: "fixture",
-  title: "Weekly groceries",
-  household_id: null,
-  items: [] as { id: string; name: string; quantity: number; checked_at: number | null }[],
-  status: "active",
-  updated_at: 1,
-};
-let titleAttempts = 0;
-let addAttempts = 0;
+// The real saved-list screen, RHF, Query and MCP client in a release Hermes build. Only the
+// signed-in identity and the server are controlled. No external accounts or production writes.
+let server: Awaited<ReturnType<typeof startGroceryMcpServer>>;
 const confirmOats = Promise.withResolvers<void>();
-const server = createServer(async (request, response) => {
-  if (request.headers.authorization !== "Bearer fixture-token") {
-    response.writeHead(401).end();
-    return;
-  }
-  let raw = "";
-  for await (const chunk of request) raw += chunk;
-  const body = raw ? JSON.parse(raw) : {};
-  response.setHeader("Content-Type", "application/json");
-  if (request.method === "PATCH" && request.url === "/api/grocery/lists/fixture") {
-    titleAttempts++;
-    await new Promise((resolve) => setTimeout(resolve, 10000));
-    if (titleAttempts === 1) {
-      response.writeHead(503).end(JSON.stringify({ error: "fixture_failure" }));
-      return;
-    }
-    list.title = body.title;
-  }
-  if (request.method === "POST" && request.url === "/api/grocery/lists/fixture/items") {
-    addAttempts++;
-    const name: string = body.items[0].name;
-    if (name === "Oats") await confirmOats.promise;
-    const item = { id: name.toLowerCase(), name, quantity: 1, checked_at: null };
-    list.items.push(item);
-    response.end(JSON.stringify([item]));
-    return;
-  }
-  response.end(JSON.stringify(list));
-});
+let edits = 0;
 
 beforeAll(async () => {
-  server.listen(8855, "127.0.0.1");
-  await once(server, "listening");
+  server = await startGroceryMcpServer(8855);
+  server.state.tokens = new Set(["fixture-token"]);
+  server.state.lists.push({
+    id: "fixture",
+    name: "Weekly groceries",
+    version: 1,
+    items: [],
+    updatedAt: new Date().toISOString(),
+  });
+  server.state.intercept = async (tool) => {
+    if (tool !== "update_shopping_list") return undefined;
+    edits++;
+    if (edits === 1) {
+      // Long enough to see the locked input before the save fails.
+      await new Promise((resolve) => setTimeout(resolve, 10000));
+      return {
+        content: [{ type: "text", text: "Storage failed." }],
+        isError: true,
+        structuredContent: { error: { code: "STORAGE_ERROR", message: "Storage failed." } },
+      };
+    }
+    if (edits === 4) await confirmOats.promise;
+    return undefined;
+  };
 });
-afterAll(async () => {
-  server.close();
-  await once(server, "close");
-});
+afterAll(() => server.close());
+
+const savedNames = () => server.state.lists[0].items.map((item) => item.productName);
 
 test("failed save retains the draft; retry persists it and items survive reopening", async ({
   app,
@@ -71,34 +54,37 @@ test("failed save retains the draft; retry persists it and items survive reopeni
   }
   await openFixtureList.tap();
   const title = screen.getByLabel("Grocery list title");
+  const saveTitle = screen.getByRole("button", "Save list title");
   await expect(title).toHaveValue("Weekly groceries");
   await title.fill("Weekend supplies");
-  await screen.getByRole("button", "Save list title").tap();
+  await saveTitle.tap();
   await expect(title).toBeDisabled();
-  await expect(screen.getByText("The shared list request failed. Try again.")).toBeVisible();
+  await expect(screen.getByText("The list request failed. Try again.")).toBeVisible();
   await expect(title).toHaveValue("Weekend supplies");
   await expect(title).toBeEnabled();
-  await screen.getByRole("button", "Save list title").tap();
+  expect(server.state.lists[0].name).toBe("Weekly groceries");
+  await saveTitle.tap();
   await expect(openFixtureList).toBeVisible();
   await openFixtureList.tap();
   await expect(title).toHaveValue("Weekend supplies");
+
   const item = screen.getByLabel("New grocery item");
+  const add = screen.getByRole("button", "Add grocery item");
   await item.fill("Milk");
-  await screen.getByRole("button", "Add grocery item").tap();
+  await add.tap();
   await expect(screen.getByText("Milk")).toBeVisible();
   await expect(item).toHaveValue("");
   await device.dismissKeyboard();
   await device.back();
   await openFixtureList.tap();
   await expect(screen.getByText("Milk")).toBeVisible();
-  expect(titleAttempts).toBe(2);
-  expect(addAttempts).toBe(1);
-  expect(list.items.map((entry) => entry.name)).toEqual(["Milk"]);
+  expect(edits).toBe(3);
+  expect(savedNames()).toEqual(["Milk"]);
 
   // Hold the response until a fresh screen has read the still-pending edit.
   try {
     await item.fill("Oats");
-    await screen.getByRole("button", "Add grocery item").tap();
+    await add.tap();
     await expect(item).toBeDisabled();
     await device.dismissKeyboard();
     await device.back();
@@ -114,6 +100,6 @@ test("failed save retains the draft; retry persists it and items survive reopeni
   }
   await expect(screen.getByText("Oats")).toBeVisible();
   await expect(title).toBeEnabled();
-  expect(addAttempts).toBe(2);
-  expect(list.items.map((entry) => entry.name)).toEqual(["Milk", "Oats"]);
+  expect(edits).toBe(4);
+  expect(savedNames()).toEqual(["Milk", "Oats"]);
 });

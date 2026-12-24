@@ -1,7 +1,7 @@
 import type { SavedResource } from "@/lib/collection";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useHouseholdApi } from "@/hooks/use-household-api";
-import type { Household, HouseholdApi } from "@/lib/household-api";
+import type { Household, GroceryApi } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 
 type ResourceQueryKey = (
@@ -9,7 +9,7 @@ type ResourceQueryKey = (
   householdId: string | null | undefined,
 ) => readonly unknown[];
 
-type ResourceLoader<T> = (api: HouseholdApi, householdId?: string) => Promise<T[]>;
+type ResourceLoader<T> = (api: GroceryApi, householdId?: string) => Promise<T[]>;
 
 export function useSavedResources<T>({
   queryKey,
@@ -18,7 +18,7 @@ export function useSavedResources<T>({
   queryKey: ResourceQueryKey;
   load: ResourceLoader<T>;
 }): {
-  api: HouseholdApi;
+  api: GroceryApi;
   households: Household[];
   loading: boolean;
   refreshing: boolean;
@@ -26,23 +26,25 @@ export function useSavedResources<T>({
   queryError: unknown;
   resources: SavedResource<T>[];
   userId: string | null | undefined;
+  connected: boolean;
 } {
-  const { api, userId } = useHouseholdApi();
+  const { api, userId, connected } = useHouseholdApi();
+  const enabled = Boolean(userId) && connected;
   const householdsQuery = useQuery({
     queryKey: groceryQueryKeys.households(userId),
     queryFn: api.listHouseholds,
-    enabled: Boolean(userId),
+    enabled,
   });
   const personalQuery = useQuery({
     queryKey: queryKey(userId, null),
     queryFn: () => load(api),
-    enabled: Boolean(userId),
+    enabled,
   });
   const householdQueries = useQueries({
     queries: (householdsQuery.data ?? []).map((household) => ({
       queryKey: queryKey(userId, household.id),
       queryFn: () => load(api, household.id),
-      enabled: Boolean(userId),
+      enabled,
     })),
   });
   const resources = [
@@ -90,5 +92,6 @@ export function useSavedResources<T>({
     queryError,
     resources,
     userId,
+    connected,
   };
 }

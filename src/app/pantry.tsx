@@ -2,6 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { Minus, Plus, Refrigerator, Trash2, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { ConnectRequired } from "@/components/connect-required";
 import { Alert } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -24,7 +25,7 @@ import { Text } from "@/components/ui/text";
 import { useHouseholdApi } from "@/hooks/use-household-api";
 import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import type { PantryItem } from "@/lib/household-api";
+import type { PantryItem } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 
@@ -35,14 +36,14 @@ type PantryEdit =
   | { type: "remove"; name: string };
 
 function usePantry() {
-  const { api, userId } = useHouseholdApi();
+  const { api, userId, connected } = useHouseholdApi();
   const queryClient = useQueryClient();
   const queryKey = groceryQueryKeys.pantry(userId);
   const mutationKey = ["edit-grocery-pantry", userId];
   const pantryQuery = useQuery({
     queryKey,
     queryFn: api.listPantry,
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && connected,
   });
   const edit = useMutation({
     mutationKey,
@@ -51,7 +52,7 @@ function usePantry() {
         case "add":
           return api.addPantryItem(change.name, change.quantity);
         case "quantity":
-          return api.setPantryItemQuantity(change.name, change.quantity);
+          return api.setPantryQuantity(change.name, change.quantity);
         case "remove":
           return api.removePantryItem(change.name);
       }
@@ -64,14 +65,24 @@ function usePantry() {
   });
   // Counts edits from an earlier visit to this screen too.
   const busy = useIsMutating({ mutationKey }) > 0;
-  return { pantryQuery, edit, busy };
+  return { pantryQuery, edit, busy, connected };
 }
 
 export default function PantryScreen() {
-  const { pantryQuery, edit, busy } = usePantry();
+  const { pantryQuery, edit, busy, connected } = usePantry();
   const [removing, setRemoving] = useState<string | null>(null);
   const items = pantryQuery.data;
   const editError = edit.error instanceof Error ? edit.error.message : "";
+
+  if (!connected && !items)
+    return (
+      <Screen contentContainerClassName="grow justify-center">
+        <ConnectRequired
+          title="Connect to see your pantry"
+          description="Your pantry is kept with your Kroger connection."
+        />
+      </Screen>
+    );
 
   return (
     <>
@@ -84,9 +95,12 @@ export default function PantryScreen() {
         }
       >
         <Text variant="muted">
-          What you already have at home. Grocery Agent checks this when it plans your list.
+          What you already have at home, so you can check before you shop.
         </Text>
-        {items && pantryQuery.error ? (
+        {!connected ? (
+          <ConnectRequired inline title="Connect Kroger again to update your pantry." />
+        ) : null}
+        {connected && items && pantryQuery.error ? (
           <ErrorState
             inline
             message={pantryQuery.error.message}
@@ -240,7 +254,7 @@ function PantryRow({
         <RowAction
           icon={Plus}
           label={`Add one ${item.name}`}
-          disabled={busy}
+          disabled={busy || item.quantity + 1 > 999}
           onPress={() => onQuantity(item.name, item.quantity + 1)}
         />
       </View>
@@ -307,7 +321,10 @@ function AddPantryItem({
         disabled={locked}
         returnKeyType="done"
         onSubmitEditing={() => void submit()}
-        rules={{ validate: (value) => value.trim().length > 0 || "Enter an item name." }}
+        rules={{
+          validate: (value) => value.trim().length > 0 || "Enter an item name.",
+          maxLength: { value: 200, message: "Use 200 characters or fewer." },
+        }}
       />
       <FormInput
         control={control}
@@ -320,7 +337,7 @@ function AddPantryItem({
         onSubmitEditing={() => void submit()}
         rules={{
           validate: (value) =>
-            (Number.isFinite(Number(value)) && Number(value) > 0) || "Enter a number above zero.",
+            (Number(value) >= 1 && Number(value) <= 999) || "Enter a number from 1 to 999.",
         }}
       />
       <Button

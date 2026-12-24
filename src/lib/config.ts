@@ -1,9 +1,12 @@
 import Constants from "expo-constants";
+import { shoppingResource } from "@/session-client";
 
 type AppExtra = {
   authClientId?: unknown;
   copilotKitRuntimeUrl?: unknown;
   marketingBaseUrl?: unknown;
+  /** Set only by the native test build, which talks to a local server. */
+  shoppingMcpUrl?: unknown;
 };
 
 function requiredHttpUrl(value: unknown, label: string): string {
@@ -31,6 +34,10 @@ export function getAuthClientId(): string {
 
 export function getRuntimeUrl(): string {
   return requiredHttpUrl(extra().copilotKitRuntimeUrl, "Grocery runtime");
+}
+
+export function getShoppingMcpUrl(): string {
+  return requiredHttpUrl(extra().shoppingMcpUrl ?? shoppingResource, "Grocery tools");
 }
 
 export function getMarketingBaseUrl(): string {

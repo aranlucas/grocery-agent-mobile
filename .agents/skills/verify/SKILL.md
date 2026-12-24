@@ -5,7 +5,7 @@ description: Check a Grocery Agent change by running the real screens on local s
 
 # Verify Grocery Agent
 
-`scripts/ui-review.mjs` runs the real screens in a temporary copy of the app. Sign-in, the gateway, chat and Kroger are sample data, so no account, secrets or emulator are needed, and no order can be placed.
+`scripts/ui-review.mjs` runs the real screens in a temporary copy of the app. Sign-in, the grocery server, chat and Kroger are sample data, so no account, secrets or emulator are needed, and no order can be placed.
 
 ## Launch
 
@@ -27,11 +27,11 @@ The app is copied at launch. After a change, start again.
 
 ## Drive
 
-Add to a shared list, then make a pantry save fail and try it again.
+Add to a saved list, then make a pantry save fail and try it again.
 
 ```sh
 pw screenshot --filename=home.png
-pw goto 'http://localhost:8092/shared-list?householdId=home-1&householdName=Maple%20House'
+pw goto 'http://localhost:8092/saved-list?listId=list-1'
 review "scenario('content')"
 pw fill 'getByRole("textbox",{name:"Add an item"})' 'Oat milk'
 pw press Enter
@@ -53,7 +53,7 @@ Expect `"Black beans"` still in the box after the failure, then `Black beans` in
 
 Then open the screen you changed and try to break it:
 
-- each scenario: `empty`, `loading`, `error`, `connected`, `chat-error`, `signed-out`. Empty and failed must look different
+- each scenario: `empty`, `loading`, `error`, `disconnected`, `chat-error`, `signed-out`. Empty and failed must look different
 - a blank item, a very long name, the same item twice, quantity zero
 - Back with an unsaved edit: it must ask to keep or discard
 - `pw resize 320 640`, and dark mode with `pw run-code 'async page => page.emulateMedia({colorScheme:"dark"})'`
@@ -72,4 +72,4 @@ rm -rf "${OUT:?}"
 ## Report
 
 Give the two printed results, what each PNG showed, and what you tried to break.
-Say that these were not checked: real sign-in, the gateway, Kroger, and native keyboard, Back and accessibility behavior. `README.md` has the Android saved-list journey, which needs an emulator.
+Say that these were not checked: real sign-in, the gateway, the grocery MCP server, Kroger, and native keyboard, Back and accessibility behavior. `README.md` has the Android saved-list journey, which needs an emulator.

@@ -1,8 +1,9 @@
-import type { GroceryList } from "@/lib/household-api";
+import type { GroceryListSummary } from "@/lib/grocery-api";
 import { useRouter } from "expo-router";
 import { ListChecks } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { ConnectRequired } from "@/components/connect-required";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CollectionToolbar } from "@/components/ui/collection-toolbar";
@@ -31,28 +32,42 @@ export default function SavedListsScreen() {
     loading,
     refreshing,
     refresh,
+    connected,
+    households,
   } = useSavedResources({
     queryKey: groceryQueryKeys.lists,
     load: (api, householdId) => api.listLists(householdId),
   });
   const filtered = filterCollection(lists, search, scope, sort);
+  if (!connected && !lists.length)
+    return (
+      <Screen contentContainerClassName="grow justify-center">
+        <ConnectRequired
+          title="Connect to see your saved lists"
+          description="Your saved lists are kept with your Kroger connection."
+        />
+      </Screen>
+    );
   return (
     <Screen
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
     >
-      <Text variant="muted">Your personal and household lists, ready for the next shop.</Text>
+      <Text variant="muted">Your saved lists, ready for the next shop.</Text>
+      {!connected ? (
+        <ConnectRequired inline title="Connect Kroger again to update your lists." />
+      ) : null}
       {lists.length > 0 ? (
         <CollectionToolbar
           search={search}
           onSearch={setSearch}
           scope={scope}
-          onScope={setScope}
+          onScope={households.length ? setScope : undefined}
           sort={sort}
           onSort={setSort}
           placeholder="Search saved lists"
         />
       ) : null}
-      {queryError instanceof Error ? (
+      {connected && queryError instanceof Error ? (
         <ErrorState
           inline={lists.length > 0}
           title="Couldn’t load your lists"
@@ -86,7 +101,7 @@ function SavedListResults({
   queryError,
   clearFilters,
 }: {
-  filtered: SavedResource<GroceryList>[];
+  filtered: SavedResource<GroceryListSummary>[];
   hasResources: boolean;
   loading: boolean;
   queryError: unknown;
@@ -117,7 +132,7 @@ function SavedListResults({
               <NavigationRow
                 icon={ListChecks}
                 title={list.title}
-                description={`${location} · ${updatedLabel(list.updated_at)}`}
+                description={`${list.household_id ? `${location} · ` : ""}${list.item_count} ${list.item_count === 1 ? "item" : "items"} · ${updatedLabel(list.updated_at)}`}
                 onPress={() =>
                   router.push({ pathname: "/saved-list", params: { listId: list.id } })
                 }

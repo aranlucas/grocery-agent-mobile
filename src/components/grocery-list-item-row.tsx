@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import { type GroceryListItem } from "@/lib/household-api";
+import { type GroceryListItem } from "@/lib/grocery-api";
 import { cn } from "@/lib/utils";
 
 export function GroceryListItemRow({
@@ -20,7 +20,7 @@ export function GroceryListItemRow({
   onToggle: (checked: boolean) => void;
   onDelete: () => void;
 }) {
-  const checked = Boolean(item.checked_at);
+  const { checked } = item;
 
   return (
     <View>
@@ -39,7 +39,10 @@ export function GroceryListItemRow({
           >
             {item.name}
           </Text>
-          <Text variant="muted">Quantity {item.quantity}</Text>
+          <Text variant="muted">
+            Quantity {item.quantity}
+            {item.notes ? ` · ${item.notes}` : ""}
+          </Text>
         </View>
         <Pressable
           accessibilityLabel={`Remove ${item.name}`}
@@ -48,14 +51,10 @@ export function GroceryListItemRow({
           className="min-h-14 min-w-14 items-center justify-center active:opacity-60"
           disabled={busy}
           onPress={() =>
-            Alert.alert(
-              `Remove ${item.name}?`,
-              "This removes the item from the list for everyone who can access it.",
-              [
-                { text: "Keep item", style: "cancel" },
-                { text: "Remove", style: "destructive", onPress: onDelete },
-              ],
-            )
+            Alert.alert(`Remove ${item.name}?`, "This removes the item from the list.", [
+              { text: "Keep item", style: "cancel" },
+              { text: "Remove", style: "destructive", onPress: onDelete },
+            ])
           }
         >
           <Icon as={Trash2} className="size-5 text-muted-foreground" />

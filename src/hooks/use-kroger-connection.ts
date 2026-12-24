@@ -3,7 +3,7 @@ import { useAuth } from "@/shared-auth";
 import { readableError } from "@/lib/auth";
 
 export function useKrogerConnection() {
-  const { shoppingToken, connectShopping } = useAuth();
+  const { shoppingConnected, connectShopping } = useAuth();
   const action = useMutation({ mutationFn: connectShopping, retry: false });
   async function connect() {
     try {
@@ -14,10 +14,10 @@ export function useKrogerConnection() {
     }
   }
   return {
-    connected: Boolean(shoppingToken),
+    connected: shoppingConnected,
     isLoading: action.isPending,
     connecting: action.isPending,
-    reconnecting: action.isPending && Boolean(shoppingToken),
+    reconnecting: action.isPending && shoppingConnected,
     error: action.error ? readableError(action.error) : "",
     clearError: action.reset,
     connect,

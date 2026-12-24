@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
+import { GroceryError } from "@/lib/grocery-api";
 
 function isAppStateStatus(status: string | null | undefined): status is AppStateStatus {
   return (
@@ -26,7 +27,10 @@ function createGroceryQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: 2,
+        // Only a lost connection or a server fault can go away by asking again.
+        retry: (failures, error) =>
+          failures < 2 &&
+          (!(error instanceof GroceryError) || ["offline", "failed"].includes(error.kind)),
         networkMode: "online",
         refetchOnReconnect: true,
         refetchOnWindowFocus: true,

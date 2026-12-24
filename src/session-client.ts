@@ -1,10 +1,16 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { createAuthClient } from "better-auth/client";
 import type { AuthRequest, AuthRequestConfig } from "expo-auth-session";
+import { z } from "zod";
 import { callback, verifiedSubject } from "./session-policy";
 
 const issuer = "https://auth.aranlucas.workers.dev/api/auth";
-const shopping = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
+
+/** The grocery MCP server, and the audience its tokens are issued for. */
+export const shoppingResource = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
+
+// The stored grant names its owner, so another account on this device can never use it.
+const storedShopping = z.object({ owner: z.string().min(1), refreshToken: z.string().min(1) });
 
 export type TokenCache = {
   getToken(key: string): Promise<string | null>;
@@ -17,6 +23,11 @@ type Grant = { access_token: string; expires_in: number; refresh_token?: string 
 
 export type Session = { userId: string; token: string; expires: number };
 
+/** `connected` holds while a grant exists, even when no current token could be fetched. */
+export type Shopping = { connected: boolean; token?: string; expires?: number };
+
+type ShoppingGrant = { owner: string; refreshToken: string; token: string; expires: number };
+
 export type Options = { clientId: string; runtimeUrl: string; tokenCache?: TokenCache };
 
 export function createSession(
@@ -27,6 +38,7 @@ export function createSession(
     options: Omit<AuthRequestConfig, "codeChallengeMethod"> & { codeChallengeMethod: "S256" },
   ) => Pick<AuthRequest, "promptAsync" | "state" | "codeVerifier">,
   transport: typeof fetch,
+  updateShopping: (value: Shopping) => void = () => {},
 ) {
   const auth = createAuthClient({
     baseURL: issuer,
@@ -49,6 +61,11 @@ export function createSession(
   let refreshToken = "";
   let pending: Promise<string | null> | undefined;
   let generation = 0;
+  const shoppingKey = key + ".shopping";
+  let shopping: ShoppingGrant | null = null;
+  let pendingShopping: { owner: string; token: Promise<string | null> } | undefined;
+  // Sign-out, reconnecting and a refused grant each make an older refresh result stale.
+  let shoppingGeneration = 0;
   let unreachable = false;
 
   const send: typeof fetch = async (...request) => {
@@ -165,6 +182,8 @@ export function createSession(
     if (!userId || version !== generation || current) return Boolean(current);
     current = { userId, token: "", expires: 0 };
     update(current);
+    // A storage failure only means the shopper is asked to connect again.
+    await restoreShopping().catch(() => {});
 
     return true;
   }
@@ -174,7 +193,7 @@ export function createSession(
     refreshToken = "";
     current = null;
     update(null);
-    await tokenCache?.saveToken(key, "");
+    await Promise.all([tokenCache?.saveToken(key, ""), disconnectShopping()]);
     await tokenCache?.saveToken(accountKey, "");
   }
 
@@ -216,21 +235,148 @@ export function createSession(
     await save(await authorize(resource, ["agents:access", "offline_access"]), version, false);
   }
 
+  async function disconnectShopping() {
+    shoppingGeneration++;
+    shopping = null;
+    updateShopping({ connected: false });
+    await tokenCache?.saveToken(shoppingKey, "");
+  }
+
+  /** The grant of the signed-in account, read from storage after a restart. */
+  async function loadShopping(owner: string) {
+    if (shopping?.owner === owner) return shopping;
+    const version = shoppingGeneration;
+    const raw = await tokenCache?.getToken(shoppingKey);
+
+    if (version !== shoppingGeneration || !raw) return null;
+    let saved: z.infer<typeof storedShopping> | undefined;
+
+    try {
+      saved = storedShopping.safeParse(JSON.parse(raw)).data;
+    } catch {
+      // An unreadable grant is the same as none: the shopper connects again.
+    }
+
+    if (saved?.owner !== owner || current?.userId !== owner) return null;
+    shopping = { ...saved, token: "", expires: 0 };
+
+    return shopping;
+  }
+
+  async function saveShopping(owner: string, grant: Grant, version: number, previous = "") {
+    if (version !== shoppingGeneration) return null;
+    const next = {
+      owner,
+      refreshToken: grant.refresh_token ?? previous,
+      token: grant.access_token,
+      expires: Date.now() + grant.expires_in * 1000,
+    };
+    shopping = next;
+
+    // Store the rotated token before using the access token: the old one is already spent.
+    if (next.refreshToken)
+      await tokenCache?.saveToken(
+        shoppingKey,
+        JSON.stringify({ owner, refreshToken: next.refreshToken }),
+      );
+
+    if (version !== shoppingGeneration) return null;
+    updateShopping({ connected: true, token: next.token, expires: next.expires });
+
+    return next.token;
+  }
+
+  async function refreshShopping(owner: string) {
+    const version = shoppingGeneration;
+    const saved = await loadShopping(owner);
+
+    if (version !== shoppingGeneration) return null;
+
+    if (!saved?.refreshToken) {
+      await disconnectShopping();
+
+      return null;
+    }
+
+    try {
+      return await saveShopping(
+        owner,
+        await exchange(shoppingResource, {
+          grant_type: "refresh_token",
+          refresh_token: saved.refreshToken,
+        }),
+        version,
+        saved.refreshToken,
+      );
+    } catch (error) {
+      if (version !== shoppingGeneration) return null;
+      if (!(error instanceof InvalidGrant)) throw error;
+      await disconnectShopping();
+
+      return null;
+    }
+  }
+
+  /** Reports whether this account is connected, without waiting for the network. */
+  async function restoreShopping() {
+    const owner = current?.userId;
+
+    if (!owner) return;
+    const saved = await loadShopping(owner);
+
+    // Keep a token that arrived while this was reading.
+    if (current?.userId === owner)
+      updateShopping(
+        saved?.token
+          ? { connected: true, token: saved.token, expires: saved.expires }
+          : { connected: Boolean(saved) },
+      );
+  }
+
+  /**
+   * A current token for the grocery MCP server, or null when the shopper has to connect.
+   * Pass `rejected` when the server refused a token, to replace it before it expires.
+   */
+  async function getShoppingToken(expected: string, rejected?: string) {
+    if (current?.userId !== expected) return null;
+    if (
+      shopping?.owner === expected &&
+      shopping.expires > Date.now() + 30000 &&
+      shopping.token !== rejected
+    )
+      return shopping.token;
+    if (pendingShopping?.owner === expected) return pendingShopping.token;
+    const pendingToken = refreshShopping(expected).finally(() => {
+      if (pendingShopping?.token === pendingToken) pendingShopping = undefined;
+    });
+    pendingShopping = { owner: expected, token: pendingToken };
+
+    return pendingToken;
+  }
+
   async function connect() {
     const owner = current?.userId;
     const version = generation;
 
     if (!owner) throw new Error("Sign in first.");
-    const grant = await authorize(shopping, ["mcp:tools"]);
+    const grant = await authorize(shoppingResource, ["mcp:tools", "offline_access"]);
     const token = await getToken();
 
     if (!token) throw new Error("Please sign in again.");
     await verify(token, owner, grant.access_token);
 
     if (version !== generation) throw new Error("Account changed.");
-
-    return { token: grant.access_token, expires: Date.now() + grant.expires_in * 1000 };
+    await saveShopping(owner, grant, ++shoppingGeneration);
   }
 
-  return { getToken, reopen, signIn, signOut, connect };
+  return {
+    getToken,
+    reopen,
+    signIn,
+    signOut,
+    connect,
+    restoreShopping,
+    getShoppingToken,
+    disconnectShopping,
+  };
 }

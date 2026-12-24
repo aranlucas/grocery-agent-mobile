@@ -23,6 +23,7 @@ import { Screen } from "@/components/ui/screen";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { useGroceryState } from "@/hooks/use-grocery-agent";
+import { features } from "@/lib/features";
 import { tripProgress } from "@/lib/shopping-trip";
 
 export default function GroceryHomeScreen() {
@@ -87,14 +88,18 @@ export default function GroceryHomeScreen() {
               description="Keep track of what you already have"
               onPress={() => router.push("/pantry")}
             />
-            <Separator className="ms-17" />
-            <NavigationRow
-              testID="home-households"
-              icon={Users}
-              title="Households"
-              description="Keep everyone’s shopping in sync"
-              onPress={() => router.push("/households")}
-            />
+            {features.households ? (
+              <>
+                <Separator className="ms-17" />
+                <NavigationRow
+                  testID="home-households"
+                  icon={Users}
+                  title="Households"
+                  description="Keep everyone’s shopping in sync"
+                  onPress={() => router.push("/households")}
+                />
+              </>
+            ) : null}
           </Card>
         </View>
         <View className="gap-3">
@@ -107,14 +112,18 @@ export default function GroceryHomeScreen() {
               description="Shop a familiar list again"
               onPress={() => router.push("/saved-lists")}
             />
-            <Separator className="ms-17" />
-            <NavigationRow
-              testID="home-recipes"
-              icon={BookMarked}
-              title="Saved recipes"
-              description="Your ingredients and instructions"
-              onPress={() => router.push("/saved-recipes")}
-            />
+            {features.recipes ? (
+              <>
+                <Separator className="ms-17" />
+                <NavigationRow
+                  testID="home-recipes"
+                  icon={BookMarked}
+                  title="Saved recipes"
+                  description="Your ingredients and instructions"
+                  onPress={() => router.push("/saved-recipes")}
+                />
+              </>
+            ) : null}
             <Separator className="ms-17" />
             <NavigationRow
               testID="home-history"

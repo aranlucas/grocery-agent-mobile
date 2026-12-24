@@ -7,7 +7,7 @@ import { groceryQueryKeys } from "@/lib/query-keys";
 
 const listHouseholds = vi.hoisted(() => vi.fn(async () => [{ id: "home", name: "Home" }]));
 vi.mock("@/hooks/use-household-api", () => ({
-  useHouseholdApi: () => ({ userId: "user", api: { listHouseholds } }),
+  useHouseholdApi: () => ({ userId: "user", connected: true, api: { listHouseholds } }),
 }));
 
 test("overlapping saved refreshes share reads, and a later refresh fetches again", async () => {

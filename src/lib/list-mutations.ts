@@ -1,5 +1,5 @@
 import type { MutationFilters, QueryClient } from "@tanstack/react-query";
-import type { GroceryList, GroceryListItem, HouseholdApi } from "@/lib/household-api";
+import { GroceryError, type GroceryApi, type GroceryList } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
 
 export type ListMutation =
@@ -7,6 +7,8 @@ export type ListMutation =
   | { type: "add"; name: string }
   | { type: "toggle"; itemId: string; checked: boolean }
   | { type: "delete"; itemId: string };
+/** `version` is the list the shopper was looking at when they made the edit. */
+export type ListEdit = ListMutation & { listId: string; version: number };
 
 const editKey = (userId: string | null | undefined) => ["edit-grocery-list", userId] as const;
 
@@ -26,46 +28,39 @@ export function listMutationOptions({
   userId,
   householdId,
 }: {
-  api: HouseholdApi;
+  api: GroceryApi;
   queryClient: QueryClient;
   userId: string | null | undefined;
   householdId: string | null | undefined;
 }) {
   return {
     mutationKey: editKey(userId),
-    mutationFn: async (mutation: ListMutation & { listId: string }) => {
-      const { listId } = mutation;
-      if (mutation.type === "title") return api.updateList(listId, { title: mutation.title });
-
+    mutationFn: async (mutation: ListEdit) => {
+      const { listId, version } = mutation;
+      const save = (): Promise<GroceryList> => {
+        switch (mutation.type) {
+          case "title":
+            return api.renameList(listId, mutation.title, version);
+          case "add":
+            return api.addItems(listId, [{ name: mutation.name }]);
+          case "toggle":
+            return api.updateItem(listId, mutation.itemId, { checked: mutation.checked }, version);
+          case "delete":
+            return api.deleteItem(listId, mutation.itemId, version);
+        }
+      };
+      const updated = await save();
       // A confirmed edit must remain visible even if the next list fetch fails or is paused.
-      let updateItems: (items: GroceryListItem[]) => GroceryListItem[];
-      switch (mutation.type) {
-        case "add": {
-          const added = await api.addItems(listId, [{ name: mutation.name }]);
-          updateItems = (items) => [
-            ...new Map([...items, ...added].map((item) => [item.id, item])).values(),
-          ];
-          break;
-        }
-        case "toggle": {
-          const updated = await api.updateItem(listId, mutation.itemId, {
-            checked: mutation.checked,
-          });
-          updateItems = (items) => items.map((item) => (item.id === updated.id ? updated : item));
-          break;
-        }
-        case "delete":
-          await api.deleteItem(listId, mutation.itemId);
-          updateItems = (items) => items.filter((item) => item.id !== mutation.itemId);
-          break;
-      }
       const queryKey = groceryQueryKeys.list(userId, listId);
       await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData<GroceryList>(queryKey, (list) =>
-        list?.items ? { ...list, items: updateItems(list.items) } : undefined,
-      );
+      queryClient.setQueryData<GroceryList>(queryKey, updated);
     },
-    onSuccess: async (_: unknown, mutation: ListMutation & { listId: string }) => {
+    // Reload before the edit settles, so the next try starts from the latest version.
+    onError: async (error: Error, { listId }: ListEdit) => {
+      if (error instanceof GroceryError && error.kind === "stale")
+        await queryClient.invalidateQueries({ queryKey: groceryQueryKeys.list(userId, listId) });
+    },
+    onSuccess: async (_: unknown, mutation: ListEdit) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: groceryQueryKeys.list(userId, mutation.listId) }),
         queryClient.invalidateQueries({ queryKey: groceryQueryKeys.lists(userId, householdId) }),

@@ -94,7 +94,11 @@ export function createSession() {
     copilotkit,
     calls,
     handlers,
-    auth: { userId: "test-user", getToken: async (): Promise<string | null> => "test-token" },
+    auth: {
+      userId: "test-user",
+      getToken: async (): Promise<string | null> => "test-token",
+      getShoppingToken: async (): Promise<string | null> => null,
+    },
     onRunComplete: () => calls.completed++,
     emit(
       error: Error,

@@ -49,7 +49,7 @@ mkdirSync(join(target, ".expo"), { recursive: true });
 const cache = join(target, ".cache");
 mkdirSync(cache);
 console.log(
-  `UI review workspace: ${target}\nLocal sample data only. Set scenarios using globalThis.__groceryReview.scenario('content' | 'empty' | 'loading' | 'error' | 'connected' | 'chat-error' | 'signed-out').`,
+  `UI review workspace: ${target}\nLocal sample data only. Set scenarios using globalThis.__groceryReview.scenario('content' | 'empty' | 'loading' | 'error' | 'disconnected' | 'chat-error' | 'signed-out').`,
 );
 const child = spawn(
   join(source, "node_modules/.bin/expo-agent-cli"),

@@ -10,7 +10,6 @@ module.exports = defineConfig([
   prettierConfig,
   {
     ignores: [
-      "src/lib/grocery-gateway.d.ts",
       "src/uniwind-types.d.ts",
       ".expo/**",
       ".claude/**",
