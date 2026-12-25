@@ -6,6 +6,7 @@ import { startGroceryMcpServer } from "../test/helpers/grocery-mcp-server";
 // signed-in identity and the server are controlled. No external accounts or production writes.
 let server: Awaited<ReturnType<typeof startGroceryMcpServer>>;
 const confirmOats = Promise.withResolvers<void>();
+const failFirstSave = Promise.withResolvers<void>();
 let edits = 0;
 
 beforeAll(async () => {
@@ -22,8 +23,8 @@ beforeAll(async () => {
     if (tool !== "update_shopping_list") return undefined;
     edits++;
     if (edits === 1) {
-      // Long enough to see the locked input before the save fails.
-      await new Promise((resolve) => setTimeout(resolve, 10000));
+      // Held until the test has seen the locked input.
+      await failFirstSave.promise;
       return {
         content: [{ type: "text", text: "Storage failed." }],
         isError: true,
@@ -58,7 +59,11 @@ test("failed save retains the draft; retry persists it and items survive reopeni
   await expect(title).toHaveValue("Weekly groceries");
   await title.fill("Weekend supplies");
   await saveTitle.tap();
-  await expect(title).toBeDisabled();
+  try {
+    await expect(title).toBeDisabled();
+  } finally {
+    failFirstSave.resolve();
+  }
   await expect(screen.getByText("The list request failed. Try again.")).toBeVisible();
   await expect(title).toHaveValue("Weekend supplies");
   await expect(title).toBeEnabled();
