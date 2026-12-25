@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
+  check:
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -36,22 +36,6 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           require-lockfile: true
 
-      # Uniwind's Metro FileStore uses os.tmpdir()/metro-cache. Keep its native
-      # content-addressed invalidation and skip-cache handling for generated CSS.
-      - name: Restore Metro transform cache
-        id: metro
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /tmp/metro-cache
-          key: ${{ runner.os }}-${{ runner.arch }}-metro-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-metro-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-
-
-      # Hosted Ubuntu has the system libraries. e2e downloads just the headless shell.
-      - name: Install Chromium with system dependencies
-        if: runner.environment != 'github-hosted'
-        run: pnpm exec e2e-web install chromium --with-deps
-
       - parallel:
           - name: Lint
             run: pnpm lint && pnpm fmt:check
@@ -62,14 +46,45 @@ jobs:
           - name: Test
             run: pnpm test
 
-          - name: Test the sample-data screens in a browser
-            run: pnpm test:web
-
           - name: Check Expo dependency versions
             run: pnpm exec expo install --check
 
-          - name: Validate Android and iOS exports
-            run: pnpm build
+  # Metro fills a runner by itself, so the browser bundle and the native exports each get one.
+  screens:
+    if: ${{ github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm, Node.js, and dependencies
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          save-cache: false
+          require-lockfile: true
+
+      # Uniwind's Metro FileStore uses os.tmpdir()/metro-cache. Keep its native
+      # content-addressed invalidation and skip-cache handling for generated CSS.
+      - name: Restore Metro transform cache
+        id: metro
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-metro-web-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-metro-web-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-
+
+      # Hosted Ubuntu has the system libraries. e2e downloads just the headless shell.
+      - name: Install Chromium with system dependencies
+        if: runner.environment != 'github-hosted'
+        run: pnpm exec e2e-web install chromium --with-deps
+
+      - name: Test the sample-data screens in a browser
+        run: pnpm test:web
 
       - name: Save Metro transform cache
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.metro.outputs.cache-hit != 'true'
@@ -77,3 +92,55 @@ jobs:
         with:
           path: /tmp/metro-cache
           key: ${{ steps.metro.outputs.cache-primary-key }}
+
+  exports:
+    if: ${{ github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm, Node.js, and dependencies
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          save-cache: false
+          require-lockfile: true
+
+      # Uniwind's Metro FileStore uses os.tmpdir()/metro-cache. Keep its native
+      # content-addressed invalidation and skip-cache handling for generated CSS.
+      - name: Restore Metro transform cache
+        id: metro
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-metro-native-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-metro-native-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-
+
+      - name: Validate Android and iOS exports
+        run: pnpm build
+
+      - name: Save Metro transform cache
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.metro.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.cache-primary-key }}
+
+  # One stable name for the merge rule. It fails unless every job above passed.
+  ci:
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    needs: [check, screens, exports]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
