@@ -87,7 +87,7 @@ jobs:
         run: pnpm test:web
 
       - name: Save Metro transform cache
-        if: success() && true && steps.metro.outputs.cache-hit != 'true'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.metro.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/metro-cache
@@ -125,7 +125,7 @@ jobs:
         run: pnpm build
 
       - name: Save Metro transform cache
-        if: success() && true && steps.metro.outputs.cache-hit != 'true'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.metro.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/metro-cache
