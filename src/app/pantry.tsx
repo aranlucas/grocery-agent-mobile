@@ -230,7 +230,7 @@ function PantryRow({
   return (
     <View className={cn("ps-4 pt-2", busy && "opacity-50")}>
       <View className="flex-row items-center">
-        <Text className="flex-1" selectable variant="large">
+        <Text className="min-w-0 flex-1" selectable variant="large">
           {item.name}
         </Text>
         <RowAction

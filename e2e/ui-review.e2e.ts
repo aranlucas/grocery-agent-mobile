@@ -221,3 +221,62 @@ test(
     await expect(screen.getByText("Continue shopping")).toBeHidden();
   },
 );
+
+test(
+  "pantry: an unbroken name leaves Remove reachable on a narrow screen",
+  { platforms: ["web"] },
+  async ({ browser, screen, show }) => {
+    await browser.setViewport({ width: 320, height: 640 });
+    await show("/pantry", "content");
+    const name = "W".repeat(200);
+    const item = screen.getByRole("textbox", "Olive oil");
+    await item.fill(name);
+    await item.press("Enter");
+    const remove = screen.getByRole("button", `Remove ${name}`);
+    await remove.waitFor();
+    const fits = await browser.evaluate((label) => {
+      const button = document.querySelector(`[aria-label="${label}"]`);
+      const rect = button?.getBoundingClientRect();
+      return !!rect && rect.left >= 0 && rect.right <= innerWidth;
+    }, `Remove ${name}`);
+    expect(fits).toBe(true);
+    await remove.tap();
+    await screen.getByRole("button", { name: "Remove", exact: true }).tap();
+    await expect(remove).toBeHidden();
+    await expect(screen.getByRole("button", "Remove Rice")).toBeVisible();
+  },
+);
+
+test(
+  "pantry: narrow form shows one field border and a single-line add label",
+  { platforms: ["web"] },
+  async ({ browser, screen, show }) => {
+    await browser.setViewport({ width: 320, height: 640 });
+    await show("/pantry", "content");
+    await screen.getByRole("button", "Add to pantry").waitFor();
+    const layout = await browser.evaluate(() => {
+      const item = document.querySelector('input[placeholder="Olive oil"]');
+      const label = Array.from(document.querySelectorAll('[role="button"]')).find(
+        (button) => button.textContent?.trim() === "Add to pantry",
+      );
+      if (!item || !label) throw new Error("Missing pantry form");
+      const range = document.createRange();
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        if (walker.currentNode.textContent === "Add to pantry") {
+          range.selectNodeContents(walker.currentNode);
+          break;
+        }
+      }
+      let borders = 0;
+      for (let el: Element | null = item; el; el = el.parentElement) {
+        if (parseFloat(getComputedStyle(el).borderTopWidth) > 0) borders++;
+      }
+      return {
+        borders,
+        lines: new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size,
+      };
+    });
+    expect(layout).toEqual({ borders: 1, lines: 1 });
+  },
+);
