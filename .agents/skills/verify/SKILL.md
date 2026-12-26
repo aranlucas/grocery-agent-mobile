@@ -9,7 +9,7 @@ Use one zsh session at the repo root on macOS. Have Node, pnpm, Python 3, jq and
 
 ## Launch
 
-This copies only build inputs, installs in a temporary home and exports the real screens. Each page starts signed in with sample data unless you select another scenario. No database or migrations are needed. Set VERIFY_EVIDENCE to a fresh directory outside the checkout or use the default.
+This copies only build inputs, installs in a temporary home and exports the real screens. Only the temporary copy uses a client-rendered web export. The browser chooses the theme and formats the sample dates on first render. Each page starts signed in with sample data unless you select another scenario. No database or migrations are needed. Set VERIFY_EVIDENCE to a fresh directory outside the checkout or use the default.
 
 ```sh
 REPO=$PWD; RUN=; CHECKED=; APP=; EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}
@@ -23,6 +23,13 @@ for name in "src assets plugins scripts/ui-review scripts/ui-review.mjs index.js
   if f.name.startswith(".env"): continue
   if f.is_file(): print(f,f.stat().st_mtime_ns,hashlib.sha256(f.read_bytes()).hexdigest())
   elif not f.is_dir(): raise FileNotFoundError(f)'; }
+listener() {
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN -Fp > "$RUN/listener" &&
+    [ "$(sed -n 's/^p//p' "$RUN/listener" | sort -u)" = "$2" ]
+}
+identities() {
+  while read -r pid; do ps -ww -p "$pid" -o pid=,lstart=,comm= || return 1; done < "$RUN/ids"
+}
 launch() {
   RUN=$(mktemp -d) && RUN=$(cd "$RUN" && pwd -P) && [ -n "$EVIDENCE" ] && mkdir -p "$RUN/home" "$RUN/tmp" "$EVIDENCE" && touch "$RUN/.verify-run" || return 1
   printf 'RUN=%q REPO=%q EVIDENCE=%q\n' "$RUN" "$REPO" "$EVIDENCE"
@@ -30,7 +37,9 @@ launch() {
   sources > "$RUN/source" && mkdir "$RUN/app" &&
     tar --exclude='.env*' --exclude='*/.env*' -cf "$RUN/files.tar" src assets plugins scripts/ui-review scripts/ui-review.mjs index.js app.json app.config.js metro.config.js tsconfig.json package.json pnpm-lock.yaml pnpm-workspace.yaml &&
     tar -xf "$RUN/files.tar" -C "$RUN/app" &&
-    (cd "$RUN/app" && iso pnpm install --frozen-lockfile > "$EVIDENCE/install.log" 2>&1 && iso node scripts/ui-review.mjs --export > "$EVIDENCE/build.log" 2>&1) || return 1
+    (cd "$RUN/app" && iso pnpm install --frozen-lockfile > "$EVIDENCE/install.log" 2>&1 &&
+      iso node -e 'const app=require("./app.json");app.expo.web.output="single";require("fs").writeFileSync("app.json",JSON.stringify(app))' &&
+      iso node scripts/ui-review.mjs --export > "$EVIDENCE/build.log" 2>&1) || return 1
   PORTLESS_PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})') || return 1
   set -- "$RUN"/tmp/review-web-*
   [ "$#" = 1 ] && [ -f "$1/index.html" ] && mv "$1" "$RUN/site" || return 1
@@ -38,9 +47,16 @@ launch() {
 class Page(h.SimpleHTTPRequestHandler):
  def translate_path(self,path):
   f=super().translate_path(path)
-  return f+".html" if os.path.isfile(f+".html") else f
-h.ThreadingHTTPServer(("127.0.0.1",int(os.environ["PORT"])),Page).serve_forever()') > "$EVIDENCE/app.log" 2>&1 </dev/null & APP=$!
-  printf '%s\n' "$APP" > "$RUN/pid" && echo "$PORTLESS_PORT" > "$RUN/port" && URL_BASE=$(proxy get verify.grocery --no-worktree) && curl --noproxy "*" -fsS -m 10 --retry 20 --retry-delay 1 --retry-all-errors "$URL_BASE/" -o "$RUN/page" && touch "$RUN/ready"
+  return f if os.path.isfile(f) else os.path.abspath("index.html")
+server=h.ThreadingHTTPServer(("127.0.0.1",int(os.environ["PORT"])),Page)
+with open("../backend","x") as record: print(os.getpid(),os.environ["PORT"],file=record)
+server.serve_forever()') > "$EVIDENCE/app.log" 2>&1 </dev/null & APP=$!
+  printf '%s\n' "$APP" > "$RUN/pid" && echo "$PORTLESS_PORT" > "$RUN/port" && URL_BASE=$(proxy get verify.grocery --no-worktree) && curl --noproxy "*" -fsS -m 10 --retry 20 --retry-delay 1 --retry-all-errors "$URL_BASE/" -o "$RUN/page" &&
+    read -r CHILD BACKEND < "$RUN/backend" && PROXY_PID=$(cat "$RUN/proxy/proxy.pid") &&
+    [ "$(ps -p "$CHILD" -o ppid= | xargs)" = "$APP" ] &&
+    listener "$PORTLESS_PORT" "$PROXY_PID" && listener "$BACKEND" "$CHILD" &&
+    printf '%s\n' "$APP" "$CHILD" "$PROXY_PID" > "$RUN/ids" &&
+    identities > "$RUN/identity" && touch "$RUN/ready"
 }
 launch
 ```
@@ -60,6 +76,7 @@ try {
 const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"})
 p.setDefaultTimeout(12000)
 await p.route("**/*",r=>new URL(r.request().url()).origin===URL_BASE?r.continue():r.abort())
+p.on("console",m=>{if(m.type()!=="error")return;const t=m.text();if(t.startsWith("styleq: tailwind typeof undefined"))return console.log("known warning:",t);console.error(t);process.exitCode=1})
 p.on("pageerror",e=>{console.error(e.message);process.exitCode=1})
 const btn=name=>p.getByRole("button",{name,exact:true}), txt=t=>p.getByText(t,{exact:true}), box=s=>p.getByPlaceholder(s,{exact:true})
 const see=async l=>{await l.waitFor({state:"visible"});console.log(await l.innerText())}
@@ -73,11 +90,14 @@ const state=()=>p.evaluate(()=>globalThis.__groceryReview.snapshot())
 current_build() {
   [ -n "$RUN" ] && [ -f "$RUN/ready" ] && [ -n "$APP" ] && kill -0 "$APP" &&
     [ "$PWD" = "$REPO" ] && sources > "$RUN/current" && cmp "$RUN/current" "$RUN/source" &&
+    [ "$PORTLESS_PORT" = "$(cat "$RUN/port")" ] && [ "$URL_BASE" = "http://verify.grocery.localhost:$PORTLESS_PORT" ] &&
+    [ "$APP" = "$(cat "$RUN/pid")" ] && read -r CHILD BACKEND < "$RUN/backend" &&
+    PROXY_PID=$(cat "$RUN/proxy/proxy.pid") && printf '%s\n' "$APP" "$CHILD" "$PROXY_PID" | cmp - "$RUN/ids" &&
+    identities > "$RUN/live" && cmp "$RUN/live" "$RUN/identity" &&
+    listener "$PORTLESS_PORT" "$PROXY_PID" && listener "$BACKEND" "$CHILD" &&
     proxy doctor > "$EVIDENCE/proxy.txt" && grep -F "PID file points to the responding proxy" "$EVIDENCE/proxy.txt" &&
     proxy list --json > "$RUN/routes" && jq -e --arg pid "$APP" '.routes | length==1 and .[0].hostname=="verify.grocery.localhost" and (.[0].pid|tostring)==$pid' "$RUN/routes" &&
-    lsof -nP -iTCP:"$(jq -r '.routes[0].port' "$RUN/routes")" -sTCP:LISTEN -Fp > "$RUN/listener" &&
-    [ "$(ps -p "$(sed -n 's/^p//p' "$RUN/listener")" -o ppid= | xargs)" = "$APP" ] &&
-    [ "$URL_BASE" = "http://verify.grocery.localhost:$PORTLESS_PORT" ] &&
+    [ "$(jq -er '.routes[0].port' "$RUN/routes")" = "$BACKEND" ] &&
     curl --noproxy "*" -m 10 -fsS "$URL_BASE/" -o "$RUN/page" && cmp "$RUN/page" "$RUN/site/index.html"
 }
 doctor() { CHECKED=; current_build && review_browser 'await open("/");await see(txt("Good meals start here."));assert.equal((await state()).pantry.length,2)' && CHECKED=$RUN; }
@@ -85,7 +105,7 @@ drive() { [ -n "$CHECKED" ] && [ "$CHECKED" = "$RUN" ] && current_build && revie
 doctor
 ```
 
-Require exit zero, the responding proxy PID, a matching route and “Good meals start here.” The guard compares source times and hashes, listener ownership and the served page. Each drive repeats the checks.
+Require exit zero, the responding proxy PID, a matching route and “Good meals start here.” The guard checks source times and hashes, recorded process identities, both listeners and the served page. Each drive repeats the checks.
 
 ## Drive and evidence
 
