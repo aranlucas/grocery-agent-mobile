@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/aranlucas/grocery-agent-mobile/compare/grocery-v1.1.0...grocery-v1.2.0) (2026-12-26)
+
+
+### Features
+
+* add store mode for shopping the grocery plan without signal ([#92](https://github.com/aranlucas/grocery-agent-mobile/issues/92)) ([e0430d3](https://github.com/aranlucas/grocery-agent-mobile/commit/e0430d318a360348692f4d4112461f5d03394bf4))
+* load saved lists and pantry from the grocery MCP server ([#94](https://github.com/aranlucas/grocery-agent-mobile/issues/94)) ([b10991a](https://github.com/aranlucas/grocery-agent-mobile/commit/b10991a9732037c5a06c07720eec8753ea120812))
+
+
+### Bug Fixes
+
+* keep pantry actions and web form controls usable on narrow screens ([#102](https://github.com/aranlucas/grocery-agent-mobile/issues/102)) ([b9f36fc](https://github.com/aranlucas/grocery-agent-mobile/commit/b9f36fc0e619f72b5607a03ac4c5769418f03a62))
+
+
+### Performance Improvements
+
+* speed up streaming chat replies and share the grocery server connection ([#96](https://github.com/aranlucas/grocery-agent-mobile/issues/96)) ([a75578f](https://github.com/aranlucas/grocery-agent-mobile/commit/a75578f196009a58a40b718add949437d00223b8))
+
 ## [1.1.0](https://github.com/aranlucas/grocery-agent-mobile/compare/grocery-v1.0.4...grocery-v1.1.0) (2026-12-23)
 
 
