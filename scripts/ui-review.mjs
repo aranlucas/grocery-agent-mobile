@@ -51,9 +51,15 @@ mkdirSync(cache);
 console.log(
   `UI review workspace: ${target}\nLocal sample data only. Set scenarios using globalThis.__groceryReview.scenario('content' | 'empty' | 'loading' | 'error' | 'disconnected' | 'chat-error' | 'signed-out').`,
 );
+// Export only to a fresh directory. Expo clears its output directory before writing.
+const output = process.argv.includes("--export")
+  ? mkdtempSync(join(tmpdir(), "review-web-"))
+  : null;
 const child = spawn(
-  join(source, "node_modules/.bin/expo-agent-cli"),
-  ["start", "--dev-client", "--port", process.env.PORT ?? "8082"],
+  join(source, "node_modules/.bin", output ? "expo" : "expo-agent-cli"),
+  output
+    ? ["export", "--platform", "web", "--max-workers", "2", "--output-dir", output]
+    : ["start", "--localhost", "--dev-client", "--port", process.env.PORT ?? "8082"],
   {
     cwd: target,
     env: {
@@ -67,4 +73,7 @@ const child = spawn(
   },
 );
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
-child.on("exit", (code) => process.exit(code ?? 0));
+child.on("exit", (code) => {
+  if (output && code === 0) console.log(`UI review export: ${output}`);
+  process.exit(code ?? 1);
+});
