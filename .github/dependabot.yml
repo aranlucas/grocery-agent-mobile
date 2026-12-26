@@ -36,6 +36,7 @@ updates:
     # `pnpm exec expo install expo@<sdk> --fix`.
     ignore:
       # Exact SDK pins: any bump is a mismatch.
+      - dependency-name: "@react-native-community/netinfo"
       - dependency-name: react
       - dependency-name: react-dom
       - dependency-name: react-native
