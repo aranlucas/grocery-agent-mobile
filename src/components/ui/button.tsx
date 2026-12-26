@@ -49,7 +49,7 @@ export function Button({
   return (
     <UIHost
       className={cn("min-h-14 min-w-14", isDisabled && "opacity-50", className)}
-      matchContents
+      matchContents={process.env.EXPO_OS === "web" && constrained ? { vertical: true } : true}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessible={false}
       {...accessibilityHostProps(

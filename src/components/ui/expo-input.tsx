@@ -54,7 +54,14 @@ export const NativeInput = forwardRef<NativeInputRef, NativeInputProps>(function
         cursorColor={foreground}
         selectionColor={foreground}
         {...props}
-        style={{ padding: 16, ...props.style }}
+        style={{
+          padding: 16,
+          // The form wrapper draws the field and its focus border.
+          ...(process.env.EXPO_OS === "web"
+            ? { borderWidth: 0, boxShadow: "none", backgroundColor: "transparent" }
+            : {}),
+          ...props.style,
+        }}
         modifiers={[
           ...controlSizeModifiers(),
           ...accessibilityModifiers({
