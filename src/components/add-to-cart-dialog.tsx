@@ -1,6 +1,5 @@
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -8,6 +7,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 
 export const ADD_TO_CART_MESSAGE =
@@ -45,7 +45,7 @@ export function AddToCartDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel onPress={() => onOpenChange(false)}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
+          <Button
             disabled={itemCount === 0}
             onPress={() => {
               onOpenChange(false);
@@ -53,7 +53,7 @@ export function AddToCartDialog({
             }}
           >
             Add to cart
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

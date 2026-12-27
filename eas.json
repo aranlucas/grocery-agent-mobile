@@ -31,17 +31,13 @@
     },
     "production-apk": {
       "extends": "production",
-      "environment": "production",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       }
     },
     "ios-simulator": {
-      "extends": "development",
-      "ios": {
-        "simulator": true
-      }
+      "extends": "development"
     }
   },
   "submit": {

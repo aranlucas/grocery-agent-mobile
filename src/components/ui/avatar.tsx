@@ -1,60 +1,22 @@
-import React, { useState } from "react";
-import { Image } from "expo-image";
+import React from "react";
 import { View, Text } from "react-native";
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const avatarVariants = cva("items-center justify-center overflow-hidden rounded-full bg-muted", {
-  variants: {
-    size: {
-      sm: "size-8",
-      md: "size-10",
-      lg: "size-14",
-    },
-  },
-  defaultVariants: {
-    size: "md",
-  },
-});
-
-const avatarTextVariants = cva("font-medium text-muted-foreground", {
-  variants: {
-    size: {
-      sm: "text-xs",
-      md: "text-sm",
-      lg: "text-lg",
-    },
-  },
-  defaultVariants: {
-    size: "md",
-  },
-});
-
-export interface AvatarProps
-  extends React.ComponentPropsWithoutRef<typeof View>, VariantProps<typeof avatarVariants> {
+export interface AvatarProps extends React.ComponentPropsWithoutRef<typeof View> {
   className?: string;
-  src?: string;
   fallback?: string;
 }
 
-export function Avatar({ size, className, src, fallback, ...props }: AvatarProps) {
-  const [failedSrc, setFailedSrc] = useState<string>();
-  const showImage = Boolean(src && src !== failedSrc);
-
+export function Avatar({ className, fallback, ...props }: AvatarProps) {
   return (
-    <View className={cn(avatarVariants({ size }), className)} {...props}>
-      {src && showImage ? (
-        <Image
-          cachePolicy="memory-disk"
-          contentFit="cover"
-          onError={() => setFailedSrc(src)}
-          source={{ uri: src }}
-          style={{ height: "100%", width: "100%" }}
-          transition={150}
-        />
-      ) : (
-        <Text className={cn(avatarTextVariants({ size }))}>{fallback ?? "?"}</Text>
+    <View
+      className={cn(
+        "size-14 items-center justify-center overflow-hidden rounded-full bg-muted",
+        className,
       )}
+      {...props}
+    >
+      <Text className="text-lg font-medium text-muted-foreground">{fallback ?? "?"}</Text>
     </View>
   );
 }

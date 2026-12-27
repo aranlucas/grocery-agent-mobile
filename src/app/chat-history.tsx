@@ -148,11 +148,6 @@ export default function ChatHistoryScreen() {
     [activeThreadId, opening, resume],
   );
 
-  const renderEmpty = useCallback(
-    () => <ChatHistoryEmpty onStart={returnToChat} />,
-    [returnToChat],
-  );
-
   if (threadsLoading && threads.length === 0) {
     return (
       <View
@@ -220,7 +215,7 @@ export default function ChatHistoryScreen() {
             action={{ label: "Clear search", onPress: () => setSearch("") }}
           />
         ) : (
-          renderEmpty
+          <ChatHistoryEmpty onStart={returnToChat} />
         )
       }
       ListFooterComponent={
@@ -231,7 +226,6 @@ export default function ChatHistoryScreen() {
           isFetchingMoreThreads={isFetchingMoreThreads}
           hasMoreThreads={hasMoreThreads}
           fetchMoreThreads={fetchMoreThreads}
-          hasThreads={threads.length > 0}
         />
       }
     />
@@ -245,7 +239,6 @@ function HistoryFooter({
   isFetchingMoreThreads,
   hasMoreThreads,
   fetchMoreThreads,
-  hasThreads,
 }: Pick<
   ReturnType<typeof useGroceryAgent>,
   | "threadsError"
@@ -253,7 +246,7 @@ function HistoryFooter({
   | "isFetchingMoreThreads"
   | "hasMoreThreads"
   | "fetchMoreThreads"
-> & { replayError: string; hasThreads: boolean }) {
+> & { replayError: string }) {
   return replayError ||
     threadsError ||
     fetchMoreThreadsError ||
@@ -261,7 +254,7 @@ function HistoryFooter({
     hasMoreThreads ? (
     <View className="items-center gap-2.5 p-3.5">
       {replayError ? <Alert title={replayError} variant="destructive" /> : null}
-      {threadsError && hasThreads ? (
+      {threadsError ? (
         <Alert title="Your chats could not be refreshed." variant="destructive" />
       ) : null}
       {fetchMoreThreadsError ? (

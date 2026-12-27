@@ -2,12 +2,7 @@ import React from "react";
 import { View, Text } from "react-native";
 import { cn } from "@/lib/utils";
 
-export interface CardProps extends React.ComponentPropsWithoutRef<typeof View> {
-  className?: string;
-  children?: React.ReactNode;
-}
-
-export function Card({ className, ...props }: CardProps) {
+export function Card({ className, ...props }: React.ComponentPropsWithoutRef<typeof View>) {
   return (
     <View
       className={cn("rounded-lg border border-border bg-card p-4", className)}
@@ -17,20 +12,11 @@ export function Card({ className, ...props }: CardProps) {
   );
 }
 
-export interface CardHeaderProps extends React.ComponentPropsWithoutRef<typeof View> {
-  className?: string;
-  children?: React.ReactNode;
-}
-
-export function CardHeader({ className, ...props }: CardHeaderProps) {
+export function CardHeader({ className, ...props }: React.ComponentPropsWithoutRef<typeof View>) {
   return <View className={cn("pb-4", className)} {...props} />;
 }
 
-export interface CardTitleProps extends React.ComponentPropsWithoutRef<typeof Text> {
-  className?: string;
-}
-
-export function CardTitle({ className, ...props }: CardTitleProps) {
+export function CardTitle({ className, ...props }: React.ComponentPropsWithoutRef<typeof Text>) {
   return (
     <Text
       accessibilityRole="header"
@@ -40,28 +26,17 @@ export function CardTitle({ className, ...props }: CardTitleProps) {
   );
 }
 
-export interface CardDescriptionProps extends React.ComponentPropsWithoutRef<typeof Text> {
-  className?: string;
-}
-
-export function CardDescription({ className, ...props }: CardDescriptionProps) {
+export function CardDescription({
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof Text>) {
   return <Text className={cn("text-sm leading-5 text-muted-foreground", className)} {...props} />;
 }
 
-export interface CardContentProps extends React.ComponentPropsWithoutRef<typeof View> {
-  className?: string;
-  children?: React.ReactNode;
-}
-
-export function CardContent({ className, ...props }: CardContentProps) {
+export function CardContent({ className, ...props }: React.ComponentPropsWithoutRef<typeof View>) {
   return <View className={cn("py-2", className)} {...props} />;
 }
 
-export interface CardFooterProps extends React.ComponentPropsWithoutRef<typeof View> {
-  className?: string;
-  children?: React.ReactNode;
-}
-
-export function CardFooter({ className, ...props }: CardFooterProps) {
+export function CardFooter({ className, ...props }: React.ComponentPropsWithoutRef<typeof View>) {
   return <View className={cn("flex-row items-center pt-4", className)} {...props} />;
 }

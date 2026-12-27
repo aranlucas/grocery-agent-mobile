@@ -1,4 +1,3 @@
-import type { GroceryState } from "@/lib/grocery-contracts";
 import { Pressable, View } from "react-native";
 import { ArrowRight, BookMarked, Save, ShoppingBasket, ShoppingCart } from "lucide-react-native";
 import { KrogerProductImage } from "@/components/kroger-product-image";
@@ -16,7 +15,13 @@ import { Icon } from "@/components/ui/icon";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { Price } from "@/components/ui/price";
 import { Text } from "@/components/ui/text";
-import { cartSubtotal, keyGroceryRows, pantryNames } from "@/lib/grocery-state";
+import {
+  cartSubtotal,
+  type DisplayGroceryState,
+  keyGroceryRows,
+  pantryNames,
+} from "@/lib/grocery-state";
+import { itemsLabel } from "@/lib/utils";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useState } from "react";
 
@@ -29,10 +34,10 @@ export function GroceryStateCard({
   adding = false,
   connected,
 }: {
-  state: GroceryState;
-  onOpenList?: () => void;
+  state: DisplayGroceryState;
+  onOpenList: () => void;
   onAddToCart?: () => void;
-  onSaveList?: () => void;
+  onSaveList: () => void;
   onSaveRecipe?: () => void;
   adding?: boolean;
   connected: boolean;
@@ -76,7 +81,7 @@ export function GroceryStateCard({
   );
 }
 
-function GroceryPreview({ state }: { state: GroceryState }) {
+function GroceryPreview({ state }: { state: DisplayGroceryState }) {
   const { shopping_list: list = [], product_matches: matches = [], cart = [] } = state;
   const preview: { name: string; upc?: string; imageUrl?: string }[] = matches.length
     ? matches
@@ -104,7 +109,7 @@ function RecipePreview({
   adding,
   onSave,
 }: {
-  recipe: NonNullable<GroceryState["recipe"]>;
+  recipe: NonNullable<DisplayGroceryState["recipe"]>;
   adding: boolean;
   onSave?: () => void;
 }) {
@@ -139,7 +144,13 @@ function RecipePreview({
   );
 }
 
-function PlanListSummary({ state, onOpenList }: { state: GroceryState; onOpenList?: () => void }) {
+function PlanListSummary({
+  state,
+  onOpenList,
+}: {
+  state: DisplayGroceryState;
+  onOpenList: () => void;
+}) {
   const { shopping_list: list = [], cart = [] } = state;
   const pantry = pantryNames(state.shopping_profile?.pantry ?? []);
   const skipped = list.filter((item) => pantry.has(item.trim().toLocaleLowerCase()));
@@ -147,13 +158,12 @@ function PlanListSummary({ state, onOpenList }: { state: GroceryState; onOpenLis
   if (!list.length && !cart.length) return null;
   return (
     <Pressable
-      accessibilityRole={onOpenList ? "button" : undefined}
+      accessibilityRole="button"
       className="min-h-14 flex-row items-center justify-between gap-3 rounded-2xl bg-primary-surface px-4 py-3 active:opacity-70"
-      disabled={!onOpenList}
       onPress={onOpenList}
     >
       <View className="flex-1">
-        <Text variant="large">Review {Math.max(list.length, cart.length)} items</Text>
+        <Text variant="large">Review {itemsLabel(Math.max(list.length, cart.length))}</Text>
         {subtotal > 0 ? (
           <Price
             amount={subtotal}
@@ -182,24 +192,21 @@ function PlanActions({
   ready: boolean;
   hasMatches: boolean;
   adding: boolean;
-  onSaveList?: () => void;
+  onSaveList: () => void;
   onAddToCart?: () => void;
 }) {
-  if (!onSaveList && !onAddToCart) return null;
   return (
     <CardFooter className="flex-col items-stretch gap-2 pt-0 sm:flex-row">
-      {onSaveList ? (
-        <Button
-          className="w-full sm:w-auto sm:flex-1"
-          disabled={adding || !ready}
-          icon={<Icon as={Save} className="size-4.5 text-secondary-foreground" />}
-          onPress={onSaveList}
-          size="lg"
-          variant="secondary"
-        >
-          Save list
-        </Button>
-      ) : null}
+      <Button
+        className="w-full sm:w-auto sm:flex-1"
+        disabled={adding || !ready}
+        icon={<Icon as={Save} className="size-4.5 text-secondary-foreground" />}
+        onPress={onSaveList}
+        size="lg"
+        variant="secondary"
+      >
+        Save list
+      </Button>
       {onAddToCart ? (
         <Button
           className="w-full sm:w-auto sm:flex-1"
@@ -236,7 +243,7 @@ function PlanHeader({
           {adding ? "Updating your plan…" : ready ? "Ready to review" : "Plan in progress"}
         </CardDescription>
       </View>
-      {ready ? <Badge variant="outline">Ready</Badge> : null}
+      {ready ? <Badge>Ready</Badge> : null}
     </CardHeader>
   );
 }

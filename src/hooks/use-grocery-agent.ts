@@ -46,6 +46,22 @@ const stopped = (reason: "cancelled" | "busy" | "noop"): GroceryOperationOutcome
   reason,
 });
 
+/** Captures the conversation so a failed or interrupted operation can put it back. */
+function snapshotConversation(agent: GroceryAgent) {
+  const snapshot = {
+    threadId: agent.threadId,
+    messages: [...agent.messages],
+    state: structuredClone(agent.state ?? {}),
+    pendingInterrupts: [...agent.pendingInterrupts],
+  };
+  return () => {
+    agent.threadId = snapshot.threadId;
+    agent.setMessages(snapshot.messages);
+    agent.setState(snapshot.state);
+    agent.pendingInterrupts = snapshot.pendingInterrupts;
+  };
+}
+
 export function useGroceryAgentController(onRunComplete: () => void) {
   const { agent } = useAgent({
     agentId: GROCERY_AGENT_ID,
@@ -92,11 +108,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
       if (!content || !agent) return Promise.resolve(stopped("noop"));
       if (activeOperation.current) return Promise.resolve(stopped("busy"));
 
-      const snapshot = {
-        messages: [...agent.messages],
-        state: structuredClone(agent.state ?? {}),
-        pendingInterrupts: [...agent.pendingInterrupts],
-      };
+      const restoreSnapshot = snapshotConversation(agent);
       const operation: ActiveGroceryOperation = {
         kind,
         cancellation: new AbortController(),
@@ -108,12 +120,6 @@ export function useGroceryAgentController(onRunComplete: () => void) {
       setActiveKind(kind);
       setFailure(null);
 
-      const restoreSnapshot = () => {
-        agent.setMessages(snapshot.messages);
-        agent.setState(snapshot.state);
-        agent.pendingInterrupts = snapshot.pendingInterrupts;
-      };
-
       operation.promise = (async (): Promise<GroceryOperationOutcome> => {
         try {
           const emittedError = await runAuthenticated({
@@ -122,7 +128,6 @@ export function useGroceryAgentController(onRunComplete: () => void) {
             userId,
             signal: operation.cancellation.signal,
             run: async () => {
-              if (operation.cancellation.signal.aborted) return null;
               agent.addMessage({
                 id: `user_${Date.now()}_${Math.random().toString(36).slice(2)}`,
                 role: "user",
@@ -140,25 +145,13 @@ export function useGroceryAgentController(onRunComplete: () => void) {
             },
           });
 
-          if (operation.cancellation.signal.aborted) {
-            setFailure(null);
-            return stopped("cancelled");
-          }
-          if (emittedError) {
-            restoreSnapshot();
-            const message = readableError(emittedError);
-            setFailure({ operation: kind, message, input: content });
-            return { status: "failed", error: emittedError, message };
-          }
+          if (operation.cancellation.signal.aborted) return stopped("cancelled");
+          if (emittedError) throw emittedError;
 
-          setFailure(null);
           onRunComplete();
           return success();
         } catch (caught) {
-          if (operation.cancellation.signal.aborted) {
-            setFailure(null);
-            return stopped("cancelled");
-          }
+          if (operation.cancellation.signal.aborted) return stopped("cancelled");
           restoreSnapshot();
           const error = caught instanceof Error ? caught : new Error(readableError(caught));
           const message = readableError(error);
@@ -227,7 +220,6 @@ export function useGroceryAgentController(onRunComplete: () => void) {
   );
 
   const startNewChat = useCallback(() => {
-    if (!agent) return Promise.resolve(stopped("noop"));
     return reserveTransition("new-chat", async () => {
       agent.threadId = `grocery_${Date.now()}_${Math.random().toString(36).slice(2)}`;
       agent.pendingInterrupts = [];
@@ -247,18 +239,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
       }
 
       return reserveTransition("open-thread", async (operation) => {
-        const snapshot = {
-          threadId: agent.threadId,
-          messages: [...agent.messages],
-          state: structuredClone(agent.state ?? {}),
-          pendingInterrupts: [...agent.pendingInterrupts],
-        };
-        const restoreSnapshot = () => {
-          agent.threadId = snapshot.threadId;
-          agent.setMessages(snapshot.messages);
-          agent.setState(snapshot.state);
-          agent.pendingInterrupts = snapshot.pendingInterrupts;
-        };
+        const restoreSnapshot = snapshotConversation(agent);
 
         setFailure(null);
         agent.threadId = nextThreadId;
@@ -285,7 +266,6 @@ export function useGroceryAgentController(onRunComplete: () => void) {
             userId,
             signal: operation.cancellation.signal,
             run: async () => {
-              if (operation.cancellation.signal.aborted) return null;
               operation.sdkStarted = true;
               return observeCopilotOperation({
                 source: copilotkit as unknown as CopilotErrorSource,
@@ -298,11 +278,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
             },
           });
 
-          if (operation.cancellation.signal.aborted) {
-            if (!operation.detached) restoreSnapshot();
-            return stopped("cancelled");
-          }
-          if (emittedError) return fail(emittedError);
+          if (operation.cancellation.signal.aborted || emittedError) return fail(emittedError);
           return success();
         } catch (caught) {
           return fail(caught);

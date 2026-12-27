@@ -34,7 +34,6 @@
     "@expo/ui": "~58.2.1",
     "@modelcontextprotocol/client": "^2.6.0",
     "@react-native-community/netinfo": "12.0.1",
-    "@rn-primitives/portal": "^1.5.3",
     "@sentry/react-native": "~8.28.1",
     "@tanstack/react-query": "^5.108.9",
     "better-auth": "1.7.32",

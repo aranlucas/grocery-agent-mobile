@@ -4,11 +4,7 @@ import type {
   ProductMatch,
   RecipeDraft,
   RecipeDraftIngredient,
-  ShoppingEquipmentItem,
-  ShoppingFrequentItem,
-  ShoppingOrder,
   ShoppingPantryItem,
-  ShoppingPreferredStore,
   ShoppingProfile,
 } from "@/lib/grocery-contracts";
 
@@ -28,6 +24,18 @@ export type DisplayToolCall = {
 };
 
 export type DisplayMessage = DisplayTextMessage | DisplayToolCall;
+
+/**
+ * What the screens read from the agent state. Raw state and rollback keep the full gateway
+ * type; the display copy leaves out fields no screen shows, so a change to only those fields
+ * does not produce a new state.
+ */
+export type DisplayGroceryState = Omit<
+  GroceryState,
+  "shopping_profile" | "review_summary" | "kroger_connected"
+> & {
+  shopping_profile?: Pick<ShoppingProfile, "pantry"> & Partial<ShoppingProfile>;
+};
 
 export const INITIAL_GROCERY_STATE: GroceryState = {
   shopping_list: [],
@@ -78,9 +86,10 @@ function textFromContent(content: unknown): string {
     .trim();
 }
 
-export function toDisplayMessage(message: unknown, index: number): DisplayTextMessage | null {
-  if (!message || typeof message !== "object") return null;
-  const record = message as Record<string, unknown>;
+export function toDisplayMessage(
+  record: Record<string, unknown>,
+  index: number,
+): DisplayTextMessage | null {
   if (record.role !== "user" && record.role !== "assistant" && record.role !== "reasoning") {
     return null;
   }
@@ -269,87 +278,6 @@ function pantryItems(value: unknown): ShoppingPantryItem[] {
   });
 }
 
-function equipmentItems(value: unknown): ShoppingEquipmentItem[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is ShoppingEquipmentItem => {
-    const record = recordValue(item);
-    return (
-      record !== null &&
-      typeof record.name === "string" &&
-      typeof record.added_at === "number" &&
-      (record.category === undefined || typeof record.category === "string")
-    );
-  });
-}
-
-function shoppingOrders(value: unknown): ShoppingOrder[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is ShoppingOrder => {
-    const record = recordValue(item);
-    return (
-      record !== null &&
-      typeof record.id === "string" &&
-      Array.isArray(record.items) &&
-      record.items.every((orderItem) => {
-        const entry = recordValue(orderItem);
-        return (
-          entry !== null &&
-          typeof entry.upc === "string" &&
-          typeof entry.name === "string" &&
-          typeof entry.quantity === "number" &&
-          (entry.price === undefined || typeof entry.price === "number")
-        );
-      }) &&
-      typeof record.total_items === "number" &&
-      typeof record.placed_at === "number" &&
-      (record.estimated_total === undefined || typeof record.estimated_total === "number") &&
-      (record.location_id === undefined || typeof record.location_id === "string") &&
-      (record.notes === undefined || typeof record.notes === "string")
-    );
-  });
-}
-
-function frequentItems(value: unknown): ShoppingFrequentItem[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is ShoppingFrequentItem => {
-    const record = recordValue(item);
-    return (
-      record !== null &&
-      typeof record.name === "string" &&
-      typeof record.upc === "string" &&
-      typeof record.orders === "number" &&
-      typeof record.total_quantity === "number"
-    );
-  });
-}
-
-function preferredStore(value: unknown): ShoppingPreferredStore | undefined {
-  const store = recordValue(value);
-  if (
-    !store ||
-    typeof store.location_id !== "string" ||
-    typeof store.name !== "string" ||
-    typeof store.address !== "string" ||
-    typeof store.chain !== "string" ||
-    typeof store.set_at !== "number"
-  ) {
-    return undefined;
-  }
-  return store as ShoppingPreferredStore;
-}
-
-function shoppingProfile(value: unknown): ShoppingProfile {
-  const profile = recordValue(value);
-  const store = preferredStore(profile?.preferred_store);
-  return {
-    pantry: pantryItems(profile?.pantry),
-    equipment: equipmentItems(profile?.equipment),
-    recent_orders: shoppingOrders(profile?.recent_orders),
-    frequent_items: frequentItems(profile?.frequent_items),
-    ...(store ? { preferred_store: store } : {}),
-  };
-}
-
 function productMatches(value: unknown): ProductMatch[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is ProductMatch => {
@@ -398,7 +326,7 @@ function recipeDraft(value: unknown): RecipeDraft | undefined {
   };
 }
 
-export function normalizeGroceryState(value: unknown): GroceryState {
+export function normalizeGroceryState(value: unknown): DisplayGroceryState {
   const state = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const status = state.status;
   return {
@@ -406,23 +334,29 @@ export function normalizeGroceryState(value: unknown): GroceryState {
     list_title: typeof state.list_title === "string" ? state.list_title : undefined,
     product_matches: productMatches(state.product_matches),
     cart: cartItems(state.cart),
-    shopping_profile: shoppingProfile(state.shopping_profile),
+    shopping_profile: { pantry: pantryItems(recordValue(state.shopping_profile)?.pantry) },
     meal_plan: typeof state.meal_plan === "string" ? state.meal_plan : undefined,
     recipe: recipeDraft(state.recipe),
     weekly_deals: typeof state.weekly_deals === "string" ? state.weekly_deals : undefined,
     notes: typeof state.notes === "string" ? state.notes : undefined,
-    review_summary: typeof state.review_summary === "string" ? state.review_summary : undefined,
     status: status === "idle" || status === "planning" || status === "ready" ? status : "idle",
-    kroger_connected: state.kroger_connected === true,
   };
 }
 
-export function stabilizeGroceryState(previous: GroceryState, next: GroceryState): GroceryState {
+export function stabilizeGroceryState(
+  previous: DisplayGroceryState,
+  next: DisplayGroceryState,
+): DisplayGroceryState {
   return previous === next || JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
 }
 
 export function cartSubtotal(items: readonly CartItem[]): number {
   return items.reduce((total, item) => total + (item.price ?? 0) * item.quantity, 0);
+}
+
+/** The estimate for what "Add to cart" will send: one of each matched product, not the current cart. */
+export function matchedSubtotal(matches: readonly ProductMatch[]): number {
+  return matches.reduce((total, match) => total + (match.price ?? 0), 0);
 }
 
 export function pantryNames(items: readonly ShoppingPantryItem[]): Set<string> {

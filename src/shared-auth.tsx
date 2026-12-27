@@ -6,8 +6,6 @@ import Constants from "expo-constants";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createSession, type Options, type Session, type Shopping } from "./session-client";
 
-export type { TokenCache } from "./session-client";
-
 type SessionClient = ReturnType<typeof createSession>;
 
 type AuthState = Pick<SessionClient, "signIn" | "signOut" | "disconnectShopping"> & {

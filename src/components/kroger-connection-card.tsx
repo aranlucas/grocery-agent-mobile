@@ -11,7 +11,7 @@ export function KrogerConnectionCard({
 }: {
   connection: ReturnType<typeof useKrogerConnection>;
 }) {
-  const { connected, isLoading, error, clearError, connect } = connection;
+  const { connected, connecting, error, clearError, connect } = connection;
 
   if (connected) return null;
 
@@ -34,7 +34,7 @@ export function KrogerConnectionCard({
             accessibilityLabel="Connect Kroger"
             className="flex-1"
             iconAfter={<Icon as={ChevronRight} className="size-5 text-secondary-foreground" />}
-            loading={isLoading}
+            loading={connecting}
             onPress={() => {
               clearError();
               void connect();

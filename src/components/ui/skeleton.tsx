@@ -6,16 +6,12 @@ import Animated, {
   useAnimatedStyle,
   withRepeat,
   withSequence,
+  useReducedMotion,
   withTiming,
 } from "react-native-reanimated";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
-export interface SkeletonProps extends React.ComponentPropsWithoutRef<typeof View> {
-  className?: string;
-}
-
-export function Skeleton({ className, ...props }: SkeletonProps) {
+export function Skeleton({ className, ...props }: React.ComponentPropsWithoutRef<typeof View>) {
   const opacity = useSharedValue(1);
   const reduceMotion = useReducedMotion();
 

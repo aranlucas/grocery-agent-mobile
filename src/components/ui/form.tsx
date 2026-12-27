@@ -35,7 +35,6 @@ function FormMessage({ className, message }: { className?: string; message?: str
 
 type SharedFieldProps = {
   containerClassName?: string;
-  description?: string;
   label?: string;
 };
 
@@ -62,7 +61,6 @@ function FormTextControl<TFieldValues extends FieldValues, TName extends FieldPa
   containerClassName,
   control,
   defaultValue,
-  description,
   disabled,
   label,
   name,
@@ -116,13 +114,7 @@ function FormTextControl<TFieldValues extends FieldValues, TName extends FieldPa
         onChangeText={onChange}
         value={typeof value === "string" ? value : String(value ?? "")}
       />
-      {showError ? (
-        <FormMessage message={error} />
-      ) : description ? (
-        <Text className="text-muted-foreground" selectable variant="small">
-          {description}
-        </Text>
-      ) : null}
+      {showError ? <FormMessage message={error} /> : null}
     </FormItem>
   );
 }

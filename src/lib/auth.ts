@@ -45,11 +45,5 @@ function assertNotAborted(signal?: AbortSignal) {
 }
 
 export function readableError(error: unknown): string {
-  if (error && typeof error === "object" && "errors" in error) {
-    const errors = (error as { errors?: { longMessage?: string; message?: string }[] }).errors;
-    const first = errors?.[0];
-    if (first?.longMessage || first?.message) return first.longMessage ?? first.message ?? "";
-  }
-
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }

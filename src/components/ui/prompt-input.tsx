@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext } from "react";
 import { View } from "react-native";
 import {
   NativeInput,
@@ -26,13 +26,12 @@ export function usePromptInput(): PromptInputCtx {
 
 export interface PromptInputProps extends React.ComponentPropsWithoutRef<typeof View> {
   className?: string;
-  value?: string;
-  onChangeText?: (text: string) => void;
+  value: string;
+  onChangeText: (text: string) => void;
   onSend?: (text: string) => void;
   /** While `streaming`, PromptInputSend becomes a stop button firing this. */
   onStop?: () => void;
   streaming?: boolean;
-  clearOnSend?: boolean;
 }
 
 export function PromptInput({
@@ -42,27 +41,18 @@ export function PromptInput({
   onSend,
   onStop,
   streaming,
-  clearOnSend = true,
   children,
   ...props
 }: PromptInputProps) {
-  const [internal, setInternal] = useState("");
-  const text = value ?? internal;
-
-  const setText = (t: string) => {
-    if (value === undefined) setInternal(t);
-    onChangeText?.(t);
-  };
   const send = () => {
     if (streaming) return onStop?.();
-    const t = text.trim();
+    const t = value.trim();
     if (!t) return;
     onSend?.(t);
-    if (clearOnSend && value === undefined) setInternal("");
   };
 
   return (
-    <Ctx.Provider value={{ text, setText, send, streaming }}>
+    <Ctx.Provider value={{ text: value, setText: onChangeText, send, streaming }}>
       <View
         className={cn("rounded-3xl border border-input bg-background px-3 pt-3 pb-2", className)}
         {...props}
@@ -73,15 +63,13 @@ export function PromptInput({
   );
 }
 
-export interface PromptInputTextareaProps extends Omit<
+export type PromptInputTextareaProps = Omit<
   NativeInputProps,
   "multiline" | "value" | "onChangeText"
-> {
-  maxHeight?: number;
-}
+>;
 
 export const PromptInputTextarea = React.forwardRef<NativeInputRef, PromptInputTextareaProps>(
-  function PromptInputTextarea({ className, maxHeight = 120, ...props }, ref) {
+  function PromptInputTextarea({ className, ...props }, ref) {
     const { text, setText } = usePromptInput();
     return (
       <NativeInput
@@ -90,7 +78,7 @@ export const PromptInputTextarea = React.forwardRef<NativeInputRef, PromptInputT
         style={{ padding: 0 }}
         value={text}
         onChangeText={setText}
-        numberOfLines={Math.max(1, Math.min(3, Math.floor(maxHeight / 24)))}
+        numberOfLines={3}
         className={cn("w-full", className)}
         placeholder="How can I help you today?"
         accessibilityLabel="Message"
@@ -100,14 +88,10 @@ export const PromptInputTextarea = React.forwardRef<NativeInputRef, PromptInputT
   },
 );
 
-export interface PromptInputSendProps extends ButtonProps {
-  emptyFallback?: React.ReactNode;
-}
-export function PromptInputSend({ className, emptyFallback, ...props }: PromptInputSendProps) {
+export function PromptInputSend({ className, ...props }: ButtonProps) {
   const { text, send, streaming } = usePromptInput();
   const canSend = text.trim().length > 0;
   const foreground = useThemeColor("--color-primary-foreground", "#ffffff");
-  if (!canSend && !streaming && emptyFallback) return <>{emptyFallback}</>;
   return (
     <Button
       onPress={send}

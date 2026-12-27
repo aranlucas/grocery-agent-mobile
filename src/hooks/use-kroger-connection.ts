@@ -15,12 +15,9 @@ export function useKrogerConnection() {
   }
   return {
     connected: shoppingConnected,
-    isLoading: action.isPending,
     connecting: action.isPending,
-    reconnecting: action.isPending && shoppingConnected,
     error: action.error ? readableError(action.error) : "",
     clearError: action.reset,
     connect,
-    reconnect: connect,
   };
 }

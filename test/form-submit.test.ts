@@ -3,10 +3,6 @@ import { test } from "vitest";
 import { createFormControl } from "react-hook-form";
 import { createSingleSubmit } from "@/lib/form-submit";
 
-function deferred() {
-  return Promise.withResolvers<void>();
-}
-
 function formWithName(name = "Milk") {
   const form = createFormControl({ defaultValues: { name } });
   form.register("name", { validate: (value) => Boolean(value.trim()) });
@@ -14,7 +10,7 @@ function formWithName(name = "Milk") {
 }
 
 test("the gate stays closed during asynchronous validation", async () => {
-  const validation = deferred();
+  const validation = Promise.withResolvers<void>();
   let validations = 0;
   let calls = 0;
   const form = createFormControl({
@@ -71,8 +67,8 @@ test("failed requests release the gate and preserve input for retry", async () =
 
 test("new render callbacks share the gate and use the latest callback after completion", async () => {
   const { handleSubmit } = formWithName();
-  const request = deferred();
-  const started = deferred();
+  const request = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
   let nextCalls = 0;
   const first = handleSubmit(async () => {
     started.resolve();
@@ -92,8 +88,8 @@ test("new render callbacks share the gate and use the latest callback after comp
 
 test("resetting fields during a request does not reopen the gate", async () => {
   const { form, handleSubmit } = formWithName();
-  const request = deferred();
-  const started = deferred();
+  const request = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
   let calls = 0;
   const submit = handleSubmit(async () => {
     calls++;
@@ -112,7 +108,7 @@ test("resetting fields during a request does not reopen the gate", async () => {
 test("separate forms can submit independently", async () => {
   const firstForm = formWithName();
   const secondForm = formWithName();
-  const request = deferred();
+  const request = Promise.withResolvers<void>();
   let secondCalls = 0;
   const first = firstForm.handleSubmit(() => request.promise)();
   await secondForm.handleSubmit(() => {

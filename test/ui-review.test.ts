@@ -44,9 +44,9 @@ test("UI review connects locally and keeps the connection after a failed reconne
   expect(connection.connected).toBe(true);
 
   review.failNext();
-  await attempt(connection.reconnect, false);
+  await attempt(connection.connect, false);
   expect(connection.error).toContain("Could not reach Grocery Agent");
   expect(connection.connected).toBe(true);
-  await attempt(connection.reconnect, true);
+  await attempt(connection.connect, true);
   expect(connection.error).toBe("");
 });

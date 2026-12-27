@@ -5,26 +5,14 @@ import { cn } from "@/lib/utils";
 export interface PriceProps extends React.ComponentPropsWithoutRef<typeof View> {
   className?: string;
   amount: number;
-  currency?: string;
-  locale?: string;
-  strikethrough?: boolean;
   prefix?: string;
   textClassName?: string;
 }
 
-export function Price({
-  className,
-  amount,
-  currency = "USD",
-  locale = "en-US",
-  strikethrough,
-  prefix,
-  textClassName,
-  ...props
-}: PriceProps) {
+export function Price({ className, amount, prefix, textClassName, ...props }: PriceProps) {
   const formatter = React.useMemo(
-    () => new Intl.NumberFormat(locale, { style: "currency", currency }),
-    [locale, currency],
+    () => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }),
+    [],
   );
 
   return (
@@ -32,13 +20,7 @@ export function Price({
       {prefix && (
         <Text className={cn("me-1 text-sm text-muted-foreground", textClassName)}>{prefix}</Text>
       )}
-      <Text
-        className={cn(
-          "text-lg font-semibold text-foreground",
-          strikethrough && "text-muted-foreground line-through",
-          textClassName,
-        )}
-      >
+      <Text className={cn("text-lg font-semibold text-foreground", textClassName)}>
         {formatter.format(amount)}
       </Text>
     </View>

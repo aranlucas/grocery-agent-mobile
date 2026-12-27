@@ -12,7 +12,6 @@ for (const name of [
   "index.js",
   "app.json",
   "app.config.js",
-  "metro.config.js",
   "tsconfig.json",
   "package.json",
   "assets",

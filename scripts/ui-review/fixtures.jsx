@@ -91,7 +91,6 @@ function initialize(next = "content") {
         { name: "Rice", quantity: 2.5 },
       ];
   view = {
-    revision: (view?.revision ?? 0) + 1,
     signedIn: next !== "signed-out",
     connected: next !== "disconnected",
     running: false,
@@ -144,7 +143,7 @@ function initialize(next = "content") {
 }
 initialize();
 function publish(patch) {
-  view = { ...view, ...patch, revision: view.revision + 1 };
+  view = { ...view, ...patch };
   listeners.forEach((fn) => fn());
 }
 function useReview() {
