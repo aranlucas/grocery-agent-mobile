@@ -35,7 +35,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const { signOut, userId } = useAuth();
   const connection = useKrogerConnection();
-  const { connected, isLoading, reconnecting, connecting, error: connectionError } = connection;
+  const { connected, connecting, error: connectionError } = connection;
   const [pageError, setPageError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const links = getLegalLinks();
@@ -50,7 +50,7 @@ export default function AccountScreen() {
   return (
     <Screen contentContainerClassName="gap-6">
       <View className="flex-row items-center gap-4">
-        <Avatar accessibilityLabel={"Account profile"} fallback={"GA"} size="lg" />
+        <Avatar accessibilityLabel={"Account profile"} fallback={"GA"} />
         <View className="min-w-0 flex-1 gap-1">
           <Text selectable variant="h4">
             {"Grocery Agent member"}
@@ -66,11 +66,7 @@ export default function AccountScreen() {
           <View className="flex-1 gap-1">
             <CardTitle>Kroger</CardTitle>
             <CardDescription>
-              {isLoading && !connecting
-                ? "Checking your connection…"
-                : connected
-                  ? "Connected · Saved lists, pantry, prices and cart"
-                  : "Not connected"}
+              {connected ? "Connected · Saved lists, pantry, prices and cart" : "Not connected"}
             </CardDescription>
           </View>
         </View>
@@ -80,12 +76,12 @@ export default function AccountScreen() {
             : "Connect to save lists, track your pantry and see live prices. You can plan in chat without it."}
         </Text>
         <Button
-          loading={connecting || reconnecting}
-          disabled={isLoading}
+          loading={connecting}
+          disabled={connecting}
           variant={connected ? "outline" : "default"}
           onPress={() => {
             connection.clearError();
-            void (connected ? connection.reconnect() : connection.connect());
+            void connection.connect();
           }}
         >
           {connected ? "Reconnect Kroger" : "Connect Kroger"}

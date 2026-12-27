@@ -27,7 +27,7 @@ import { useSubmitForm } from "@/hooks/use-submit-form";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import type { PantryItem } from "@/lib/grocery-api";
 import { groceryQueryKeys } from "@/lib/query-keys";
-import { cn } from "@/lib/utils";
+import { cn, parseQuantity } from "@/lib/utils";
 
 type AddPantryItemForm = { name: string; quantity: string };
 type PantryEdit =
@@ -305,7 +305,7 @@ function AddPantryItem({
   const submit = handleSubmit(async ({ name, quantity }) => {
     if (busy) return;
     try {
-      await edit.mutateAsync({ type: "add", name: name.trim(), quantity: Number(quantity) });
+      await edit.mutateAsync({ type: "add", name: name.trim(), quantity: parseQuantity(quantity) });
       reset();
     } catch {
       // Mutation state displays the error; retain the input for retry.
@@ -337,7 +337,8 @@ function AddPantryItem({
         onSubmitEditing={() => void submit()}
         rules={{
           validate: (value) =>
-            (Number(value) >= 1 && Number(value) <= 999) || "Enter a number from 1 to 999.",
+            (parseQuantity(value) >= 1 && parseQuantity(value) <= 999) ||
+            "Enter a number from 1 to 999.",
         }}
       />
       <Button

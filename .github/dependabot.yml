@@ -31,7 +31,7 @@ updates:
       day: thursday
       time: "06:00"
       timezone: America/Los_Angeles
-    # Versions below are pinned by the Expo SDK; `pnpm check` rejects
+    # Versions below are pinned by the Expo SDK; `pnpm validate` and CI reject
     # incompatible bumps with `expo install --check`. Upgrade with the SDK via
     # `pnpm exec expo install expo@<sdk> --fix`.
     ignore:

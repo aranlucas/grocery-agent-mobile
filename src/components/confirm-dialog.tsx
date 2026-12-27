@@ -1,6 +1,5 @@
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -8,6 +7,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 
 export function ConfirmDialog({
   open,
@@ -35,7 +35,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel onPress={() => onOpenChange(false)}>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
+          <Button
             variant="destructive"
             onPress={() => {
               onOpenChange(false);
@@ -43,7 +43,7 @@ export function ConfirmDialog({
             }}
           >
             {confirmLabel}
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

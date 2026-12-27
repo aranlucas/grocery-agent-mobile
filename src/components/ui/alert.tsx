@@ -33,18 +33,10 @@ export interface AlertProps
   extends React.ComponentPropsWithoutRef<typeof View>, VariantProps<typeof alertVariants> {
   className?: string;
   title?: string;
-  titleClassName?: string;
   children?: React.ReactNode;
 }
 
-export function Alert({
-  variant,
-  className,
-  title,
-  titleClassName,
-  children,
-  ...props
-}: AlertProps) {
+export function Alert({ variant, className, title, children, ...props }: AlertProps) {
   return (
     <View
       className={cn(alertVariants({ variant }), className)}
@@ -63,10 +55,7 @@ export function Alert({
               )}
             />
           ) : null}
-          <Text
-            selectable
-            className={cn("flex-1 leading-6", alertTitleVariants({ variant }), titleClassName)}
-          >
+          <Text selectable className={cn("flex-1 leading-6", alertTitleVariants({ variant }))}>
             {title}
           </Text>
         </View>
@@ -76,10 +65,9 @@ export function Alert({
   );
 }
 
-export interface AlertDescriptionProps extends React.ComponentPropsWithoutRef<typeof Text> {
-  className?: string;
-}
-
-export function AlertDescription({ className, ...props }: AlertDescriptionProps) {
+export function AlertDescription({
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof Text>) {
   return <Text className={cn("text-sm leading-5 text-muted-foreground", className)} {...props} />;
 }

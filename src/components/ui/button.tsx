@@ -13,7 +13,6 @@ export interface ButtonProps extends Omit<PressableProps, "onPress" | "children"
   variant?: "default" | "secondary" | "outline" | "ghost" | "destructive" | "link";
   size?: "sm" | "md" | "lg" | "icon";
   className?: string;
-  textClassName?: string;
   children?: string;
   icon?: ReactNode;
   iconAfter?: ReactNode;
@@ -24,7 +23,6 @@ export function Button({
   variant = "default",
   size = "md",
   className,
-  textClassName,
   children,
   icon,
   iconAfter,
@@ -40,12 +38,7 @@ export function Button({
 }: ButtonProps) {
   const [width, setWidth] = useState<number>();
   const isDisabled = Boolean(disabled || loading);
-  const { background, textColor, constrained, fontSize } = useButtonStyle(
-    variant,
-    size,
-    className,
-    textClassName,
-  );
+  const { background, textColor, constrained, fontSize } = useButtonStyle(variant, size, className);
   return (
     <UIHost
       className={cn("min-h-14 min-w-14", isDisabled && "opacity-50", className)}
@@ -123,7 +116,6 @@ function useButtonStyle(
   variant: NonNullable<ButtonProps["variant"]>,
   size: NonNullable<ButtonProps["size"]>,
   className?: string,
-  textClassName?: string,
 ) {
   const filled = variant === "default" || variant === "secondary" || variant === "destructive";
   const tone =
@@ -134,9 +126,7 @@ function useButtonStyle(
     filled ? "#ffffff" : "#15803d",
   );
   const customStyle = useResolveClassNames(className ?? "");
-  const customTextStyle = useResolveClassNames(textClassName ?? "");
   const constrained = constrainsButtonWidth(customStyle, size, variant);
-  const textColor = typeof customTextStyle.color === "string" ? customTextStyle.color : foreground;
   return {
     background:
       typeof customStyle.backgroundColor === "string"
@@ -144,9 +134,9 @@ function useButtonStyle(
         : filled
           ? background
           : "transparent",
-    textColor,
+    textColor: foreground,
     constrained,
-    fontSize: customTextStyle.fontSize ?? (size === "sm" ? 14 : 16),
+    fontSize: size === "sm" ? 14 : 16,
   };
 }
 

@@ -1,10 +1,4 @@
-import { getRandomValues, randomUUID as expoRandomUUID } from "expo-crypto";
-
-export { getRandomValues };
-
-export function randomUUID() {
-  return expoRandomUUID();
-}
+import { getRandomValues, randomUUID } from "expo-crypto";
 
 const runtime = globalThis as any;
 runtime.crypto ??= {};

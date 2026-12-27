@@ -164,7 +164,7 @@ function HouseholdsScreen() {
     >
       <View className="flex-row items-center justify-between px-1 pt-1">
         <Text variant="h4">Your households</Text>
-        <Badge variant="outline">{String(households.length)}</Badge>
+        <Badge>{String(households.length)}</Badge>
       </View>
 
       <HouseholdCards membership={membership} setInviteError={setInviteError} />
@@ -417,11 +417,7 @@ function HouseholdCards({
     return (
       <ErrorState
         title="Couldn’t load your households"
-        message={
-          householdsQuery.error instanceof Error
-            ? householdsQuery.error.message
-            : "Check your connection and try again."
-        }
+        message={householdsQuery.error.message}
         onRetry={() => void householdsQuery.refetch()}
       />
     );

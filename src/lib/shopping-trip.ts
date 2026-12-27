@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { GroceryState } from "@/lib/grocery-contracts";
-import { pantryNames } from "@/lib/grocery-state";
+import { type DisplayGroceryState, pantryNames } from "@/lib/grocery-state";
 import { words } from "@/lib/words";
 
 // A shop is a copy of a list kept on this device. Ticks are never sent anywhere.
@@ -48,7 +47,7 @@ export function parseTrip(raw: string | null): ShoppingTrip | null {
 export const planSource = (threadId: string) => `plan:${threadId}`;
 
 /** The list in the grocery agent's state. It arrives with the chat, not from the saved-list API. */
-export function planList(state: GroceryState, threadId: string): ShoppingList {
+export function planList(state: DisplayGroceryState, threadId: string): ShoppingList {
   const matches = new Map(
     state.product_matches?.map((match) => [match.query.trim().toLocaleLowerCase(), match]),
   );

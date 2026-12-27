@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out repository
+      - &checkout
+        name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -55,12 +56,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - name: Set up pnpm, Node.js, and dependencies
+      - &setup-pnpm
+        name: Set up pnpm, Node.js, and dependencies
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
@@ -78,11 +77,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-metro-web-${{ hashFiles('pnpm-lock.yaml', 'metro.config.js', 'babel.config.js', 'app.config.js', '.node-version') }}-
 
-      # Hosted Ubuntu has the system libraries. e2e downloads just the headless shell.
-      - name: Install Chromium with system dependencies
-        if: runner.environment != 'github-hosted'
-        run: pnpm exec e2e-web install chromium --with-deps
-
       - name: Test the sample-data screens in a browser
         run: pnpm test:web
 
@@ -98,17 +92,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - name: Set up pnpm, Node.js, and dependencies
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          cache: true
-          save-cache: false
-          require-lockfile: true
+      - *setup-pnpm
 
       # Uniwind's Metro FileStore uses os.tmpdir()/metro-cache. Keep its native
       # content-addressed invalidation and skip-cache handling for generated CSS.

@@ -3,10 +3,9 @@ name: Reliability regressions
 on:
   pull_request:
     paths-ignore:
-      [
+      &ignore-docs [
         README.md,
         AGENTS.md,
-        ROADMAP.md,
         RELEASING.md,
         "docs/**",
         ".agents/**",
@@ -16,18 +15,7 @@ on:
       ]
   push:
     branches: [main]
-    paths-ignore:
-      [
-        README.md,
-        AGENTS.md,
-        ROADMAP.md,
-        RELEASING.md,
-        "docs/**",
-        ".agents/**",
-        ".claude/**",
-        .github/dependabot.yml,
-        .github/workflows/ci.yml,
-      ]
+    paths-ignore: *ignore-docs
   workflow_dispatch:
 
 permissions:

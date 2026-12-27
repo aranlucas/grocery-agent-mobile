@@ -1,5 +1,5 @@
 import { type Thread, useThreads } from "@copilotkit/react-native/headless";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { useGroceryAgentController } from "@/hooks/use-grocery-agent";
 
 import { GROCERY_AGENT_ID } from "@/lib/grocery-contracts";
@@ -25,30 +25,17 @@ export function GroceryAgentProvider({ children }: { children: ReactNode }) {
   });
   const agentController = useGroceryAgentController(threadStore.refetchThreads);
 
-  const value = useMemo<GroceryAgentContextValue>(
-    () => ({
-      ...agentController,
-      threads: threadStore.threads,
-      threadsLoading: threadStore.isLoading,
-      threadsError: threadStore.listError,
-      fetchMoreThreadsError: threadStore.fetchMoreError,
-      hasMoreThreads: threadStore.hasMoreThreads,
-      isFetchingMoreThreads: threadStore.isFetchingMoreThreads,
-      refetchThreads: threadStore.refetchThreads,
-      fetchMoreThreads: threadStore.fetchMoreThreads,
-    }),
-    [
-      agentController,
-      threadStore.threads,
-      threadStore.isLoading,
-      threadStore.listError,
-      threadStore.fetchMoreError,
-      threadStore.hasMoreThreads,
-      threadStore.isFetchingMoreThreads,
-      threadStore.refetchThreads,
-      threadStore.fetchMoreThreads,
-    ],
-  );
+  const value: GroceryAgentContextValue = {
+    ...agentController,
+    threads: threadStore.threads,
+    threadsLoading: threadStore.isLoading,
+    threadsError: threadStore.listError,
+    fetchMoreThreadsError: threadStore.fetchMoreError,
+    hasMoreThreads: threadStore.hasMoreThreads,
+    isFetchingMoreThreads: threadStore.isFetchingMoreThreads,
+    refetchThreads: threadStore.refetchThreads,
+    fetchMoreThreads: threadStore.fetchMoreThreads,
+  };
 
   return <GroceryAgentContext value={value}>{children}</GroceryAgentContext>;
 }

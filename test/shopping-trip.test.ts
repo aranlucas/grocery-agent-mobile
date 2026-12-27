@@ -27,9 +27,6 @@ test("a plan becomes a list with its matched product and pantry hints", () => {
       ],
       shopping_profile: {
         pantry: [{ name: "rice", quantity: 1, added_at: 1 }],
-        equipment: [],
-        recent_orders: [],
-        frequent_items: [],
       },
     },
     "chat-1",

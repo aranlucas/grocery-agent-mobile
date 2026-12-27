@@ -25,6 +25,7 @@ import { Text } from "@/components/ui/text";
 import { useGroceryState } from "@/hooks/use-grocery-agent";
 import { features } from "@/lib/features";
 import { tripProgress } from "@/lib/shopping-trip";
+import { itemsLabel } from "@/lib/utils";
 
 export default function GroceryHomeScreen() {
   const router = useRouter();
@@ -75,7 +76,7 @@ export default function GroceryHomeScreen() {
               title={itemCount ? state.list_title || "Your grocery plan" : "Grocery plan"}
               description={
                 itemCount
-                  ? `${itemCount} items · ${state.status === "ready" ? "ready to review" : "planning in progress"}`
+                  ? `${itemsLabel(itemCount)} · ${state.status === "ready" ? "ready to review" : "planning in progress"}`
                   : "Review your list, product matches, and cart"
               }
               onPress={() => router.push("/list")}

@@ -64,9 +64,6 @@ export function GroceryCopilotSession({
     retry: false,
     staleTime: 20_000,
     refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
     gcTime: 0,
   });
 

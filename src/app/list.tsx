@@ -24,8 +24,9 @@ import { useGroceryState } from "@/hooks/use-grocery-agent";
 import { useHouseholdApi } from "@/hooks/use-household-api";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
 import { isChatSave, returnAfterChatSave } from "@/lib/chat-save-navigation";
-import { cartSubtotal, keyGroceryRows, pantryNames } from "@/lib/grocery-state";
+import { cartSubtotal, keyGroceryRows, matchedSubtotal, pantryNames } from "@/lib/grocery-state";
 import { groceryQueryKeys } from "@/lib/query-keys";
+import { itemsLabel } from "@/lib/utils";
 
 type GroceryRow = {
   detail: string;
@@ -146,7 +147,7 @@ export default function GroceryListScreen() {
       </Screen>
       <AddToCartDialog
         itemCount={matchCount}
-        subtotal={subtotal}
+        subtotal={matchedSubtotal(state.product_matches ?? [])}
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         onConfirm={() => void send(ADD_TO_CART_MESSAGE)}
@@ -246,7 +247,7 @@ function GroceryListHeader({
       <View className="min-w-0 flex-1">
         <Text variant="h3">{title || "Your grocery list"}</Text>
         <Text className="mt-1" variant="muted">
-          {itemCount} items · {matchCount} matched to Kroger
+          {itemsLabel(itemCount)} · {matchCount} matched to Kroger
         </Text>
       </View>
       {subtotal > 0 ? (

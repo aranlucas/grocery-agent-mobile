@@ -33,7 +33,7 @@ import { useSubmitForm } from "@/hooks/use-submit-form";
 import { chatSaveParams } from "@/lib/chat-save-navigation";
 import { features } from "@/lib/features";
 import { useKrogerConnection } from "@/hooks/use-kroger-connection";
-import { cartSubtotal, type DisplayMessage } from "@/lib/grocery-state";
+import { matchedSubtotal, type DisplayMessage } from "@/lib/grocery-state";
 import { GROCERY_SUGGESTIONS } from "@/lib/grocery-suggestions";
 import { firstParam } from "@/lib/utils";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -200,7 +200,7 @@ export function GroceryChat() {
       </SafeArea>
       <AddToCartDialog
         itemCount={state.product_matches?.length ?? 0}
-        subtotal={cartSubtotal(state.cart ?? [])}
+        subtotal={matchedSubtotal(state.product_matches ?? [])}
         open={cartDialogOpen}
         onOpenChange={setCartDialogOpen}
         onConfirm={() => void send(ADD_TO_CART_MESSAGE)}
@@ -336,7 +336,6 @@ const ChatComposer = memo(function ChatComposer({
       render={({ field }) => (
         <PromptInput
           className="flex-row items-end gap-2 rounded-2xl bg-card p-2"
-          clearOnSend={false}
           onChangeText={field.onChange}
           onSend={() => void submit()}
           onStop={() => void onStop()}
@@ -496,9 +495,5 @@ function toolLabel(name: string): string {
 function formatToolValue(value: unknown): string {
   if (typeof value === "string") return value || "None";
   if (value === undefined) return "None";
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return typeof value === "bigint" ? value.toString() : "Unserializable value";
-  }
+  return JSON.stringify(value, null, 2);
 }

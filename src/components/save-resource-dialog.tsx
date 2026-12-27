@@ -3,7 +3,6 @@ import { View } from "react-native";
 import { useWatch } from "react-hook-form";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -11,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Chip } from "@/components/ui/chip";
 import { FormInput } from "@/components/ui/form";
@@ -133,17 +133,17 @@ export function SaveResourceDialog({
             Cancel
           </AlertDialogCancel>
           {connected ? (
-            <AlertDialogAction
+            <Button
               testID="save-resource-submit"
               loading={isSubmitting}
               onPress={() => void submit()}
             >
               {isSubmitting ? "Saving…" : "Save"}
-            </AlertDialogAction>
+            </Button>
           ) : (
-            <AlertDialogAction loading={connecting} onPress={() => void connect()}>
+            <Button loading={connecting} onPress={() => void connect()}>
               Connect Kroger
-            </AlertDialogAction>
+            </Button>
           )}
         </AlertDialogFooter>
       </AlertDialogContent>

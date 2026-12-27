@@ -113,10 +113,6 @@ export function AlertDialogFooter({
   );
 }
 
-export function AlertDialogAction(props: ButtonProps) {
-  return <Button {...props} />;
-}
-
 export function AlertDialogCancel(props: ButtonProps) {
   return <Button variant="outline" {...props} />;
 }

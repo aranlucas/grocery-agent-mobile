@@ -16,12 +16,10 @@ export function ConfigurationError({ message }: { message: string }) {
         contentContainerClassName="grow justify-center gap-6 p-6"
         contentInsetAdjustmentBehavior="automatic"
       >
-        <BrandMark size="lg" />
+        <BrandMark />
         <Card>
           <CardHeader className="gap-2.5 pb-0">
-            <Badge className="self-start" variant="outline">
-              Setup needed
-            </Badge>
+            <Badge className="self-start">Setup needed</Badge>
             <CardTitle selectable>Grocery Agent couldn’t start.</CardTitle>
           </CardHeader>
           <CardContent className="pt-2.5">

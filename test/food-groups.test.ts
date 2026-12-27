@@ -8,6 +8,14 @@ test.each<[string, FoodGroup]>([
   ["1 lb boneless chicken thighs", "Meat & seafood"],
   ["Eggs (1 dozen)", "Dairy & eggs"],
   ["Hamburger buns", "Bakery"],
+  // Plurals group like their singular forms.
+  ["Cookies", "Snacks & sweets"],
+  ["Cookie", "Snacks & sweets"],
+  ["Brownies", "Snacks & sweets"],
+  ["Cheeses", "Dairy & eggs"],
+  ["Cheese", "Dairy & eggs"],
+  ["Bay leaves", "Pantry"],
+  ["Bay leaf", "Pantry"],
   // The last food word names the item, not the first.
   ["Tomato soup", "Pantry"],
   ["Chicken broth", "Pantry"],

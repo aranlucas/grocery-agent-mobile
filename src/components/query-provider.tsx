@@ -6,20 +6,10 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState } from "react-native";
 import { GroceryError } from "@/lib/grocery-api";
 
-function isAppStateStatus(status: string | null | undefined): status is AppStateStatus {
-  return (
-    status === "active" ||
-    status === "background" ||
-    status === "inactive" ||
-    status === "extension" ||
-    status === "unknown"
-  );
-}
-
-function updateFocus(status: AppStateStatus) {
+function updateFocus(status: string) {
   focusManager.setFocused(status === "active");
 }
 
@@ -31,13 +21,6 @@ function createGroceryQueryClient(): QueryClient {
         retry: (failures, error) =>
           failures < 2 &&
           (!(error instanceof GroceryError) || ["offline", "failed"].includes(error.kind)),
-        networkMode: "online",
-        refetchOnReconnect: true,
-        refetchOnWindowFocus: true,
-      },
-      mutations: {
-        retry: false,
-        networkMode: "online",
       },
     },
   });
@@ -49,7 +32,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (process.env.EXPO_OS === "web") return;
 
-    updateFocus(isAppStateStatus(AppState.currentState) ? AppState.currentState : "active");
+    updateFocus(AppState.currentState ?? "active");
     const appStateSubscription = AppState.addEventListener("change", updateFocus);
     onlineManager.setEventListener((setOnline) =>
       NetInfo.addEventListener((state) => {

@@ -1,7 +1,5 @@
 import "@/global.css";
 import { AuthProvider, useAuth } from "@/shared-auth";
-import * as SecureStore from "expo-secure-store";
-import { PortalHost } from "@rn-primitives/portal";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useMemo } from "react";
@@ -21,6 +19,7 @@ import { Text } from "@/components/ui/text";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { getAuthClientId, getRuntimeUrl } from "@/lib/config";
 import { Sentry } from "@/lib/sentry";
+import { createTokenCache } from "@/lib/token-cache";
 
 const UniwindGestureHandlerRootView = withUniwind(GestureHandlerRootView);
 
@@ -32,7 +31,7 @@ function configuration(): { clientId: string; runtimeUrl: string } | Error {
   }
 }
 
-const tokenCache = { getToken: SecureStore.getItemAsync, saveToken: SecureStore.setItemAsync };
+const tokenCache = createTokenCache();
 function SessionGate({ children }: { children: React.ReactNode }) {
   const { userId, isLoaded } = useAuth();
   if (!isLoaded)
@@ -126,7 +125,6 @@ function RootLayout() {
               </SessionGate>
             </AuthProvider>
           )}
-          <PortalHost />
         </KeyboardProvider>
       </SafeAreaProvider>
     </UniwindGestureHandlerRootView>

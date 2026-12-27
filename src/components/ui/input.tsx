@@ -9,11 +9,10 @@ import { cn } from "@/lib/utils";
 
 export type InputProps = NativeInputProps & {
   variant?: "default" | "ghost";
-  size?: "sm" | "md" | "lg";
 };
 
 export const Input = forwardRef<NativeInputRef, InputProps>(function Input(
-  { variant = "default", size = "md", className, onFocus, onBlur, ...props },
+  { variant = "default", className, onFocus, onBlur, ...props },
   ref,
 ) {
   const [focused, setFocused] = useState(false);
@@ -29,7 +28,6 @@ export const Input = forwardRef<NativeInputRef, InputProps>(function Input(
       <NativeInput
         ref={ref}
         className="flex-1"
-        textStyle={{ fontSize: size === "lg" ? 18 : 16 }}
         onFocus={() => {
           setFocused(true);
           onFocus?.();

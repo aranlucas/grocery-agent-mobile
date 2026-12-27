@@ -31,14 +31,13 @@ type Item = {
   changedInVersion?: number;
 };
 type List = { id: string; name: string; items: Item[]; version: number; updatedAt: string };
-type PantryItem = { productName: string; quantity: number; addedAt: string; expiresAt?: string };
+type PantryItem = { productName: string; quantity: number; addedAt: string };
 
 export async function startGroceryMcpServer(port = 0) {
   const state = {
     lists: [] as List[],
     pantry: [] as PantryItem[],
     tokens: new Set(["token"]),
-    calls: [] as { tool: string; args: Record<string, unknown> }[],
     /** Runs before a tool; a result replaces the tool's own. */
     intercept: undefined as
       | ((tool: string) => CallToolResult | undefined | Promise<CallToolResult | undefined>)
@@ -93,7 +92,6 @@ export async function startGroceryMcpServer(port = 0) {
           isError: true,
           _meta: { "website.effect/toolError": { kind: "invalidInput" } },
         };
-      state.calls.push({ tool: toolName, args: args as Record<string, unknown> });
       return (await state.intercept?.(toolName)) ?? run(parsed.data);
     });
   }
@@ -171,10 +169,9 @@ export async function startGroceryMcpServer(port = 0) {
   tool("get_shopping_profile", z.object({}), () =>
     view({
       preferredStore: null,
-      pantry: state.pantry.map(({ productName, quantity, expiresAt }) => ({
+      pantry: state.pantry.map(({ productName, quantity }) => ({
         name: productName,
         quantity,
-        expiresAt,
         expiry: "unknown",
       })),
       equipment: [],
@@ -204,26 +201,14 @@ export async function startGroceryMcpServer(port = 0) {
     ({ pantry }) => {
       const find = (wanted: string) =>
         state.pantry.find((item) => item.productName.toLowerCase() === wanted.toLowerCase());
-      for (const item of pantry.set ?? []) {
-        const saved = find(item.name);
-        if (saved) saved.quantity = item.quantity;
-        else
-          state.pantry.push({
-            productName: item.name,
-            quantity: item.quantity,
-            addedAt: new Date().toISOString(),
-          });
-      }
-      for (const item of pantry.add ?? []) {
-        const saved = find(item.name);
-        if (saved) saved.quantity += item.quantity;
-        else
-          state.pantry.push({
-            productName: item.name,
-            quantity: item.quantity,
-            addedAt: new Date().toISOString(),
-          });
-      }
+      const save = (productName: string, quantity: number) => {
+        const saved = find(productName);
+        if (saved) saved.quantity = quantity;
+        else state.pantry.push({ productName, quantity, addedAt: new Date().toISOString() });
+      };
+      for (const item of pantry.set ?? []) save(item.name, item.quantity);
+      for (const item of pantry.add ?? [])
+        save(item.name, (find(item.name)?.quantity ?? 0) + item.quantity);
       for (const item of pantry.remove ?? []) {
         const saved = find(item.name);
         if (saved) saved.quantity -= item.quantity ?? saved.quantity;

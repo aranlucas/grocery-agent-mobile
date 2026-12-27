@@ -7,26 +7,17 @@ export interface RefreshControlProps extends React.ComponentPropsWithoutRef<
 > {
   refreshing: boolean;
   onRefresh: () => void;
-  tintColor?: string;
-  colors?: string[];
 }
 
-export function RefreshControl({
-  refreshing,
-  onRefresh,
-  tintColor,
-  colors,
-  ...props
-}: RefreshControlProps) {
+export function RefreshControl({ refreshing, onRefresh, ...props }: RefreshControlProps) {
   const themePrimary = useThemeColor("--color-primary", "#15803d");
-  const tint = tintColor ?? themePrimary;
 
   return (
     <RNRefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
-      tintColor={tint}
-      colors={colors ?? [tint]}
+      tintColor={themePrimary}
+      colors={[themePrimary]}
       {...props}
     />
   );
