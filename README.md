@@ -4,9 +4,11 @@
 
 An Expo app that turns meal ideas and budgets into a grocery list, matches it to Kroger products and helps you tick it off in the store. Chat runs on the [agents gateway](https://github.com/aranlucas/agents); saved lists and the pantry come from the [grocery MCP server](https://github.com/aranlucas/grocery-shopping-mcp) and need a Kroger connection.
 
+[Check the chat gateway](https://agents.lucasarango.space/ready) · [Connect Kroger](https://auth.lucasarango.space/account/connections)
+
 ![Illustration of fresh groceries becoming a checked shared shopping list](docs/images/readme-cover.png)
 
-_Concept artwork, not a product screenshot._
+_The app screenshots below show shopping in store mode._
 
 <img src="docs/images/store-mode.png" alt="Store mode with items grouped by kind of food and an Undo bar" width="260"> <img src="docs/images/store-mode-finished.png" alt="Store mode after everything is ticked" width="260">
 
@@ -26,7 +28,7 @@ Variables are declared in [.env.schema](.env.schema). `pnpm dev` (`varlock run`)
 
 `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL` overrides the production gateway. Use `https://agents-gateway-development.up.railway.app` for development and preview.
 
-`EXPO_PUBLIC_AUTH_CLIENT_ID` is a public client created at https://auth.aranlucas.workers.dev/account/operator, one per environment: redirect `grocery-agent://auth/sso-callback`, `token_endpoint_auth_method` `none`, `authorization_code` with S256 PKCE and `refresh_token`, and scopes `agents:access`, `offline_access` and `mcp:tools`. Public sign-up is closed; an operator creates each member's account in the auth repo.
+`EXPO_PUBLIC_AUTH_CLIENT_ID` is a public client created at https://auth.lucasarango.space/account/operator, one per environment: redirect `grocery-agent://auth/sso-callback`, `token_endpoint_auth_method` `none`, `authorization_code` with S256 PKCE and `refresh_token`, and scopes `agents:access`, `offline_access` and `mcp:tools`. Public sign-up is closed; an operator creates each member's account in the auth repo.
 
 ## Checks
 
