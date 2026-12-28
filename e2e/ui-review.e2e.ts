@@ -223,6 +223,39 @@ test(
 );
 
 test(
+  "shopping: a substitute for a checked product still needs a shopper's tick",
+  { platforms: ["web"] },
+  async ({ browser, screen, show }) => {
+    await show("/list", "error");
+    await screen.getByRole("button", "Start shopping").tap();
+    await screen.getByRole("checkbox", /Plain Greek yogurt/).tap();
+    await expect(screen.getByText("2 left to get")).toBeVisible();
+    await browser.evaluate(() => {
+      const review = globalThis as unknown as {
+        __groceryReview: {
+          setPlan(items: string[], matches: { query: string; name: string; upc: string }[]): void;
+        };
+      };
+      review.__groceryReview.setPlan(
+        ["Greek yogurt"],
+        [{ query: "Greek yogurt", name: "Vanilla Greek yogurt", upc: "333" }],
+      );
+      return null;
+    });
+    await expect(screen.getByText("1 left to get")).toBeVisible();
+    await expect(screen.getByText("Added: Greek yogurt (Vanilla Greek yogurt)")).toBeVisible();
+    await screen.getByRole("button", "Got it").tap();
+    await screen.getByRole("button", "In the cart (1)").tap();
+    await expect(
+      screen.getByRole("checkbox", /No longer on the list.*Plain Greek yogurt/),
+    ).toBeVisible();
+    await browser.setNetwork("offline");
+    await screen.getByRole("checkbox", /Vanilla Greek yogurt/).tap();
+    await expect(screen.getByText("Everything’s in the cart")).toBeVisible();
+  },
+);
+
+test(
   "pantry: an unbroken name leaves Remove reachable on a narrow screen",
   { platforms: ["web"] },
   async ({ browser, screen, show }) => {

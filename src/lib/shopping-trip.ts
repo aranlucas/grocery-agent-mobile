@@ -115,7 +115,12 @@ export function followList(trip: ShoppingTrip, list: ShoppingList): ShoppingTrip
   const pair = (identity: (item: { name: string; upc?: string }) => string | undefined) => {
     for (const next of list.items) {
       const key = matched.has(next) ? undefined : identity(next);
-      const same = key && [...old].find((item) => identity(item) === key);
+      // Similar wording must never transfer a tick between two known products.
+      const same =
+        key &&
+        [...old].find(
+          (item) => (!item.upc || !next.upc || item.upc === next.upc) && identity(item) === key,
+        );
       if (!same) continue;
       matched.set(next, same);
       old.delete(same);
@@ -152,17 +157,30 @@ export function followList(trip: ShoppingTrip, list: ShoppingList): ShoppingTrip
   if (!added.length && !removed.length && !reworded.length)
     return JSON.stringify(updated) === JSON.stringify(trip) ? trip : updated;
 
-  // Join changes the shopper has not seen yet, leaving out ones that were since undone.
-  const names = (entries: { name: string }[]) => entries.map((entry) => entry.name);
+  // Distinguish replacements even when both entries are called "Yogurt".
+  const label = (item: TripItem) => {
+    const other = items.find((entry) => entry.name === item.name && entry.upc !== item.upc);
+    if (!other || !item.upc) return item.name;
+    const detail = item.detail && item.detail !== other.detail ? item.detail : `UPC ${item.upc}`;
+    return `${item.name} (${detail})`;
+  };
+
+  // Cancel one opposite change at a time when a substitution is undone before dismissal.
   const { changes } = trip;
+  const pendingAdded = [...changes.added];
+  const pendingRemoved = [...changes.removed];
+  const record = (name: string, pending: string[], opposite: string[]) => {
+    const index = opposite.indexOf(name);
+    if (index === -1) pending.push(name);
+    else opposite.splice(index, 1);
+  };
+  for (const item of added) record(label(item), pendingAdded, pendingRemoved);
+  for (const item of removed) record(label(item), pendingRemoved, pendingAdded);
   return {
     ...updated,
     changes: {
-      added: [...changes.added.filter((name) => !names(removed).includes(name)), ...names(added)],
-      removed: [
-        ...changes.removed.filter((name) => !names(added).includes(name)),
-        ...names(removed),
-      ],
+      added: pendingAdded,
+      removed: pendingRemoved,
       reworded: [
         ...changes.reworded.filter(({ id }) => !reworded.some((change) => change.id === id)),
         ...reworded,
