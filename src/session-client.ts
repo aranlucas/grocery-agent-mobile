@@ -4,7 +4,7 @@ import type { AuthRequest, AuthRequestConfig } from "expo-auth-session";
 import { z } from "zod";
 import { callback, verifiedSubject } from "./session-policy";
 
-const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const issuer = "https://auth.lucasarango.space/api/auth";
 
 /** The grocery MCP server, and the audience its tokens are issued for. */
 export const shoppingResource = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
