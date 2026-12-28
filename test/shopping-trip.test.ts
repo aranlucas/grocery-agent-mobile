@@ -72,6 +72,46 @@ test("a tick follows a product match when the wording changes", () => {
   expect(tripProgress(after).toGet).toEqual([]);
 });
 
+test.each(["Yogurt", "2 yogurts"])(
+  "a different product for %s needs its own tick, even after reopening the shop",
+  (query) => {
+    const original = plan(["Yogurt"], [{ query: "Yogurt", name: "Plain yogurt", upc: "111" }]);
+    const substitute = plan([query], [{ query, name: "Vanilla yogurt", upc: "222" }]);
+    const before = tick(startTrip(original), "Yogurt");
+    const after = followList(before, substitute);
+    const reopened = parseTrip(JSON.stringify(after))!;
+
+    expect(tripProgress(reopened).toGet).toMatchObject([{ name: query, upc: "222" }]);
+    expect(tripProgress(reopened).inCart).toEqual([{ ...before.items[0], offList: true }]);
+    expect(followList(reopened, substitute)).toEqual(reopened);
+
+    const restored = followList(reopened, original);
+    expect(tripProgress(restored).inCart).toEqual(before.items);
+    expect(tripProgress(restored).toGet).toEqual([]);
+    expect(hasChanges(restored)).toBe(false);
+  },
+);
+
+test("the change notice distinguishes identical names and sizes by product code", () => {
+  const milk = (upc: string) => plan(["Milk"], [{ query: "Milk", name: "Milk", upc }]);
+  const after = followList(startTrip(milk("111")), milk("222"));
+  expect(after.changes).toEqual({
+    added: ["Milk (UPC 222)"],
+    removed: ["Milk (UPC 111)"],
+    reworded: [],
+  });
+});
+
+test("a first product match for a checked item keeps its tick", () => {
+  const before = tick(startTrip(plan(["Yogurt"])), "Yogurt");
+  const after = followList(
+    before,
+    plan(["Yogurt"], [{ query: "Yogurt", name: "Plain yogurt", upc: "111" }]),
+  );
+  expect(tripProgress(after).inCart).toMatchObject([{ upc: "111" }]);
+  expect(hasChanges(after)).toBe(false);
+});
+
 test("ticking one of two identical entries leaves the other to get", () => {
   const before = tick(startTrip(plan(["Milk", "Milk"])), "Milk");
   const after = followList(before, plan(["Bread", "Milk", "Milk"]));
