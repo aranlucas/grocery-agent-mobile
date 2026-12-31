@@ -4,7 +4,7 @@ name: PR title
 
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
 
 concurrency:
   group: pr-title-${{ github.event.pull_request.number }}
@@ -16,7 +16,9 @@ permissions:
 jobs:
   conventional:
     # Dependency bumps never start a release, and Dependabot writes its own titles.
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    if: >-
+      github.event.pull_request.draft != true &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
