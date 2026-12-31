@@ -10,7 +10,7 @@ import { useThemeColor } from "@/hooks/use-theme-color";
 import { cn } from "@/lib/utils";
 
 export interface ButtonProps extends Omit<PressableProps, "onPress" | "children" | "style"> {
-  variant?: "default" | "secondary" | "outline" | "ghost" | "destructive" | "link";
+  variant?: "default" | "secondary" | "outline" | "ghost" | "destructive";
   size?: "sm" | "md" | "lg" | "icon";
   className?: string;
   children?: string;
@@ -150,7 +150,6 @@ function constrainsButtonWidth(
     (customStyle.alignSelf !== "flex-start" &&
       size !== "icon" &&
       size !== "sm" &&
-      variant !== "ghost" &&
-      variant !== "link")
+      variant !== "ghost")
   );
 }
