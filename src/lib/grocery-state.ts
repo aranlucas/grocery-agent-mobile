@@ -86,7 +86,7 @@ function textFromContent(content: unknown): string {
     .trim();
 }
 
-export function toDisplayMessage(
+function toDisplayMessage(
   record: Record<string, unknown>,
   index: number,
 ): DisplayTextMessage | null {

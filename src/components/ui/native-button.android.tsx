@@ -18,11 +18,7 @@ export function NativeButton({
   ...accessibility
 }: NativeButtonProps) {
   const Control =
-    variant === "outline"
-      ? OutlinedButton
-      : variant === "ghost" || variant === "link"
-        ? TextButton
-        : Button;
+    variant === "outline" ? OutlinedButton : variant === "ghost" ? TextButton : Button;
   return (
     <Control
       onClick={onPress}

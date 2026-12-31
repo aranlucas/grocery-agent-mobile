@@ -18,7 +18,7 @@ type PromptInputCtx = {
 };
 const Ctx = createContext<PromptInputCtx | null>(null);
 
-export function usePromptInput(): PromptInputCtx {
+function usePromptInput(): PromptInputCtx {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("PromptInput.* components must be used inside <PromptInput>");
   return ctx;

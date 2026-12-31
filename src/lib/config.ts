@@ -40,7 +40,7 @@ export function getShoppingMcpUrl(): string {
   return requiredHttpUrl(extra().shoppingMcpUrl ?? shoppingResource, "Grocery tools");
 }
 
-export function getMarketingBaseUrl(): string {
+function getMarketingBaseUrl(): string {
   return requiredHttpUrl(extra().marketingBaseUrl, "Grocery website");
 }
 

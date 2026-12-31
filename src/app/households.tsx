@@ -3,7 +3,7 @@ import { HouseholdsUnavailable } from "@/components/feature-unavailable";
 import { features } from "@/lib/features";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ChevronRight, Home, Users, Share2 } from "lucide-react-native";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, Share, View } from "react-native";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -36,7 +36,7 @@ type JoinHouseholdForm = { inviteCode: string };
 function useHouseholdMembership() {
   const { api, userId } = useHouseholdApi();
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => groceryQueryKeys.households(userId), [userId]);
+  const queryKey = groceryQueryKeys.households(userId);
   const [isFocused, setIsFocused] = useState(false);
   const [createdInvites, setCreatedInvites] = useState<Record<string, HouseholdInvite>>({});
   const createForm = useSubmitForm<CreateHouseholdForm>({
