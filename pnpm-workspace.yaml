@@ -16,7 +16,7 @@ overrides:
   # Newest react-native-svg still needs css-select 5, which pins old css-what and domutils.
   "react-native-svg>css-select": "^7.0.0"
   # The Expo SDK's @sentry/react-native pins bundler-plugins 10, which needs glob 13.
-  "@sentry/bundler-plugins>glob": "^14.0.6"
+  "@sentry/bundler-plugins@10.75.2>glob": "15.0.20"
   # Newest @expo/fingerprint still needs minimatch 10.
   "@expo/fingerprint>minimatch": "^11.0.8"
   # Newest micromark-extension-math still needs katex 0.16.
