@@ -2,6 +2,7 @@ name: Reliability regressions
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       &ignore-docs [
         README.md,
@@ -27,6 +28,7 @@ concurrency:
 
 jobs:
   native:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
