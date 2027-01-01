@@ -69,7 +69,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
     throttleMs: 50,
   });
   const { copilotkit } = useCopilotKit();
-  const { getToken, userId } = useAuth();
+  const { getToken, getShoppingToken, userId } = useAuth();
   const [failure, setFailure] = useState<GroceryAgentFailure | null>(null);
   const [activeKind, setActiveKind] = useState<GroceryOperationKind | null>(null);
   const activeOperation = useRef<ActiveGroceryOperation | null>(null);
@@ -125,6 +125,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
           const emittedError = await runAuthenticated({
             transport: copilotkit,
             getToken,
+            getShoppingToken,
             userId,
             signal: operation.cancellation.signal,
             run: async () => {
@@ -162,7 +163,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
 
       return operation.promise;
     },
-    [agent, copilotkit, finishOperation, getToken, onRunComplete, userId],
+    [agent, copilotkit, finishOperation, getToken, getShoppingToken, onRunComplete, userId],
   );
 
   const send = useCallback((content: string) => runMessage("send", content), [runMessage]);
@@ -263,6 +264,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
           const emittedError = await runAuthenticated({
             transport: copilotkit,
             getToken,
+            getShoppingToken,
             userId,
             signal: operation.cancellation.signal,
             run: async () => {
@@ -285,7 +287,7 @@ export function useGroceryAgentController(onRunComplete: () => void) {
         }
       });
     },
-    [agent, copilotkit, getToken, reserveTransition, userId],
+    [agent, copilotkit, getToken, getShoppingToken, reserveTransition, userId],
   );
 
   return useMemo(

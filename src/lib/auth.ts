@@ -6,6 +6,8 @@ type HeaderTransport = {
 type AuthenticatedRunOptions<TResult> = {
   transport: HeaderTransport;
   getToken: () => Promise<string | null>;
+  /** Null when no store is connected. */
+  getShoppingToken: () => Promise<string | null>;
   userId: string | null | undefined;
   signal?: AbortSignal;
   run: () => Promise<TResult>;
@@ -14,6 +16,7 @@ type AuthenticatedRunOptions<TResult> = {
 export async function runAuthenticated<TResult>({
   transport,
   getToken,
+  getShoppingToken,
   userId,
   signal,
   run,
@@ -29,8 +32,13 @@ export async function runAuthenticated<TResult>({
   assertNotAborted(signal);
   if (!token) throw new Error("We could not refresh your session. Please sign in again.");
 
+  // The last store token may have expired while the app was idle. Chat works without one.
+  const shoppingToken = await getShoppingToken().catch(() => null);
+  assertNotAborted(signal);
+
   transport.setHeaders({
     ...transport.headers,
+    "X-Kroger-Access-Token": shoppingToken,
     Authorization: `Bearer ${token}`,
   });
 

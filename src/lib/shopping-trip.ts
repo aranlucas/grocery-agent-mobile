@@ -183,7 +183,8 @@ export function followList(trip: ShoppingTrip, list: ShoppingList): ShoppingTrip
       removed: pendingRemoved,
       reworded: [
         ...changes.reworded.filter(({ id }) => !reworded.some((change) => change.id === id)),
-        ...reworded,
+        // A wording changed back to what the shopper last saw is no change.
+        ...reworded.filter(({ from, to }) => wording(from) !== wording(to)),
       ],
     },
   };

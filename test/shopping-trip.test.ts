@@ -137,6 +137,18 @@ test("an item removed and put back is not reported, and keeps its tick", () => {
   expect(restored.changes.removed).toEqual([]);
 });
 
+test("an amount changed and changed back is not reported", () => {
+  const trip = startTrip(plan(["2 onions"]));
+  const changed = followList(trip, plan(["3 onions"]));
+  // A second unseen change is still compared with what the shopper last saw.
+  expect(followList(changed, plan(["4 onions"])).changes.reworded).toMatchObject([
+    { from: "2 onions", to: "4 onions" },
+  ]);
+  const restored = followList(changed, plan(["2 onions"]));
+  expect(names(restored.items)).toEqual(["2 onions"]);
+  expect(hasChanges(restored)).toBe(false);
+});
+
 test("unticking an item that left the list takes it out of the shop", () => {
   const trip = followList(tick(startTrip(plan(["Milk", "Eggs"])), "Milk"), plan(["Eggs"]));
   const milk = trip.items.find((item) => item.name === "Milk")!;
