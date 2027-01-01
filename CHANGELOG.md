@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.1](https://github.com/aranlucas/grocery-agent-mobile/compare/grocery-v1.2.0...grocery-v1.2.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth:** use auth.lucasarango.space for shared sign-in and token verification ([f9bc8d2](https://github.com/aranlucas/grocery-agent-mobile/commit/f9bc8d2d8faa9c36fd667866dafbf4173f6f38ff))
+* keep Kroger access in chat after the app has been idle ([#117](https://github.com/aranlucas/grocery-agent-mobile/issues/117)) ([4215c1c](https://github.com/aranlucas/grocery-agent-mobile/commit/4215c1c9467d35a2a545bbfe938fbb592a56b0d1))
+* keep substituted products unchecked during shopping ([#108](https://github.com/aranlucas/grocery-agent-mobile/issues/108)) ([667fa9c](https://github.com/aranlucas/grocery-agent-mobile/commit/667fa9cdb3ffec10633dc12c9cb0acd494ede7fe))
+* show the proposed cart cost and accept decimal quantities ([#105](https://github.com/aranlucas/grocery-agent-mobile/issues/105)) ([c53d83f](https://github.com/aranlucas/grocery-agent-mobile/commit/c53d83f01badc895e822fce8843ecda9542de996))
+
 ## [1.2.0](https://github.com/aranlucas/grocery-agent-mobile/compare/grocery-v1.1.0...grocery-v1.2.0) (2026-12-26)
 
 
