@@ -3,7 +3,7 @@
     "name": "Grocery Agent",
     "slug": "grocery-agent",
     "owner": "aranlucas",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "scheme": "grocery-agent",
     "userInterfaceStyle": "automatic",
