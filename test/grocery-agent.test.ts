@@ -107,6 +107,37 @@ test("emitted run failure rolls back and exposes the same input for retry", asyn
   assert.equal(session.subscriptions, 0);
 });
 
+test("a send after the store token expired renews it before the run starts", async () => {
+  const session = createSession();
+  session.copilotkit.headers = { "X-Kroger-Access-Token": "expired" };
+  session.auth.getShoppingToken = async () => "renewed";
+  const control = await mountController(session);
+  let sent: Record<string, string> = {};
+  session.handlers.run = async () => {
+    sent = session.copilotkit.headers;
+  };
+  assert.deepEqual(await control.finish((agent) => agent.send("Add to cart")), {
+    status: "success",
+  });
+  assert.deepEqual(sent, {
+    Authorization: "Bearer test-token",
+    "X-Kroger-Access-Token": "renewed",
+  });
+});
+
+test.each([
+  ["is not connected", async () => null],
+  ["cannot be reached", () => Promise.reject(new Error("Offline"))],
+])("chat still works when the store %s, without an old store token", async (_, getToken) => {
+  const session = createSession();
+  session.copilotkit.headers = { "X-Kroger-Access-Token": "expired" };
+  session.auth.getShoppingToken = getToken;
+  const control = await mountController(session);
+  assert.deepEqual(await control.finish((agent) => agent.send("Milk")), { status: "success" });
+  assert.equal(session.calls.run, 1);
+  assert.equal(session.copilotkit.headers["X-Kroger-Access-Token"] ?? null, null);
+});
+
 test("unrelated agent errors and nonfatal errors do not fail the active send", async () => {
   const control = await mountController();
   control.session.handlers.run = async () => {

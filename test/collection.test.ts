@@ -55,6 +55,12 @@ test("search supports case, whitespace, location, and recipe tags", () => {
   );
   assert.deepEqual(filterCollection(rows, "missing", "all", "recent"), []);
 });
+test("a search does not match every personal resource by its Personal location", () => {
+  assert.deepEqual(
+    filterCollection(rows, "person", "all", "recent").map(({ resource }) => resource.id),
+    ["h2"],
+  );
+});
 test("sorts numerically by timestamps or alphabetically without changing cached data", () => {
   assert.deepEqual(
     filterCollection(rows, "", "all", "recent").map(({ resource }) => resource.id),

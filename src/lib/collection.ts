@@ -19,7 +19,7 @@ export function filterCollection<T extends Collectable>(
         (scope === "household" ? Boolean(resource.household_id) : !resource.household_id);
       return (
         matchesScope &&
-        `${resource.title} ${location} ${extraText?.(resource) ?? ""}`
+        `${resource.title} ${resource.household_id ? location : ""} ${extraText?.(resource) ?? ""}`
           .toLocaleLowerCase()
           .includes(query)
       );
